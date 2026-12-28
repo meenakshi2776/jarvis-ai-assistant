@@ -1,0 +1,4 @@
+# Optional: "Hey Jarvis" wake phrase. The library is Apache-2.0. Its pre-trained models are licensed
+# CC BY-NC-SA 4.0, for non-commercial use, and are downloaded only when the user turns the phrase on.
+openwakeword>=0.6
+onnxruntime>=1.18
