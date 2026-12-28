@@ -1,0 +1,15 @@
+name: Deliver reminders
+# Free hosting sleeps when idle. This wakes the server so that push notifications still go out.
+# Runs only after PUBLIC_URL (variable) and TICK_SECRET (secret) are set. GitHub may start it late.
+on:
+  schedule: [{ cron: "4-59/10 * * * *" }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tick:
+    if: vars.PUBLIC_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl --fail --silent --show-error --max-time 120 --retry 2 -X POST -H "X-Tick-Secret: $SECRET" "$URL/api/internal/tick"
+        env: { URL: "${{ vars.PUBLIC_URL }}", SECRET: "${{ secrets.TICK_SECRET }}" }

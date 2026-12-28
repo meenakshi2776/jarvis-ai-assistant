@@ -1,0 +1,24 @@
+# Runs everything on one machine: docker compose up --build, then open http://localhost:8000
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: jarvis
+      POSTGRES_PASSWORD: jarvis-local-only
+      POSTGRES_DB: jarvis
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jarvis"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: [{ path: backend/.env, required: false }]
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql://jarvis:jarvis-local-only@db:5432/jarvis
+      PUBLIC_URL: http://localhost:8000
+    depends_on: { db: { condition: service_healthy } }
+volumes:
+  db:
