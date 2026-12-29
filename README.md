@@ -7,7 +7,8 @@ Built and owned by **Meenakshi Singanamala** ([@meenakshi2776](https://github.co
 
 ![The home screen, with the day shown as a ring around the talk button](docs/screenshots/home.png)
 
-**Live site:** not deployed yet. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has the steps.
+**Live site:** https://jarvis-ai-assistant-76u9.onrender.com (free hosting, so the first visit can take up to a
+minute). To run your own, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## What it does
 

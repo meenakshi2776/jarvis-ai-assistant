@@ -12,6 +12,20 @@ export const api = new Api({
 })
 export const live = new Live(api)
 
+/**
+ * The administrator's account is created by the server, which only knows UTC. Adopt the device's
+ * timezone the first time, and never again, so that choosing UTC on purpose is respected.
+ */
+function missingTimezone(me: Me): string | null {
+  const key = `timezone-checked-${me.id}`
+  try {
+    if (localStorage.getItem(key)) return null
+    localStorage.setItem(key, "1")
+  } catch { return null }
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return me.profile.timezone === "UTC" && device && device !== "UTC" ? device : null
+}
+
 interface Session {
   me: Me | null
   loading: boolean
@@ -56,7 +70,10 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [])
 
   const enter = useCallback(async () => {
-    setMe(await api.get<Me>("/api/me"))
+    let account = await api.get<Me>("/api/me")
+    const zone = missingTimezone(account)
+    if (zone) account = await api.patch<Me>("/api/me/profile", { timezone: zone }).catch(() => account)
+    setMe(account)
     void live.start()
   }, [])
 

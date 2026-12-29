@@ -187,3 +187,15 @@ test("losing and regaining the connection", async ({ page, context }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Add task" }).click()
   await expect(page.getByRole("button", { name: /Offline task/ }).first()).toBeVisible()
 })
+
+test("the administrator's timezone comes from the browser, once", async ({ browser }) => {
+  const page = await (await browser.newContext({ timezoneId: "Asia/Calcutta" })).newPage()
+  await login(page, "owner@example.com", "owner password 123")
+  await page.goto("/settings/account")
+  await expect(page.getByLabel("Timezone")).toHaveValue(/Asia\/(Calcutta|Kolkata)/)
+  await page.getByLabel("Timezone").selectOption("UTC")
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText("Saved")).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel("Timezone")).toHaveValue("UTC")
+})

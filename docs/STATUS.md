@@ -17,6 +17,9 @@ replaced by recorded-style answers. Voice tests use simulated sound or simulated
 
 On 29 December 2026 all suites also passed on GitHub, where the container image was built and started.
 
+The public deployment on Render was used on 29 December 2026: signing in, asking a real language model (Groq) for a
+reminder, and receiving that reminder all worked.
+
 Also checked: a production start on PostgreSQL from a clean install, Android and iOS JavaScript bundles, Android
 project generation, and known vulnerabilities. None were found in the backend, web or Windows dependencies. The mobile
 project has 7 reports in packages used by Expo and react-native-svg, waiting for updates there.
@@ -25,7 +28,6 @@ project has 7 reports in packages used by Expo and react-native-svg, waiting for
 
 | What | How to test it |
 |---|---|
-| A real language model | Set the `LLM_` values, or add a key in Settings, and ask for a reminder |
 | Real speech recognition | Set the `STT_` values and use the talk button on a phone |
 | Live weather, news, currency, Wikipedia and web search | Ask for each one on the deployed site |
 | Gmail and Google Calendar | Follow the Google steps in DEPLOYMENT.md with a test account |
@@ -35,5 +37,4 @@ project has 7 reports in packages used by Expo and react-native-svg, waiting for
 | The iOS app | Needs an Apple Developer account and an EAS build |
 | The packaged Windows app, and its microphone, voices and wake phrase | Run the `Build apps` workflow and start the result |
 | The `Build apps` and `Deliver reminders` workflows | Run them after deployment |
-| Public deployment | Follow DEPLOYMENT.md |
 | Firefox and Safari | Open the site and repeat the main steps |
