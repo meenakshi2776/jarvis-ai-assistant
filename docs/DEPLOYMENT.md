@@ -61,7 +61,8 @@ verification, and the Gmail read permission also requires a security assessment.
 
 ## 5. App builds
 
-Set the GitHub repository variable `PUBLIC_URL` to the live address, then run the `Build apps` workflow. It
+Run the `Build apps` workflow. It builds for the address in `.github/workflows/apps.yml`, or for the GitHub
+repository variable `PUBLIC_URL` when that is set. It
 produces the Android APK and the Windows app. Push a tag such as `v1.0.0` to publish them as a release.
 
 ## Costs and limits

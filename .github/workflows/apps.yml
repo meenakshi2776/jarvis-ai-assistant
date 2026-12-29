@@ -1,10 +1,12 @@
 name: Build apps
-# Builds the Android APK and the Windows app. Set the repository variable PUBLIC_URL to the live
-# address first. Run it by hand to get the files, or push a tag such as v1.0.0 to publish a release.
+# Builds the Android APK and the Windows app for the address below. The repository variable PUBLIC_URL,
+# when set, takes its place. Run it by hand to get the files, or push a tag such as v1.0.0 to publish a release.
 on:
   workflow_dispatch:
   push: { tags: ["v*"] }
 permissions: { contents: read }
+env:
+  SERVER_URL: "${{ vars.PUBLIC_URL || 'https://jarvis-ai-assistant-76u9.onrender.com' }}"
 
 jobs:
   android:
@@ -12,9 +14,6 @@ jobs:
     defaults: { run: { working-directory: mobile } }
     steps:
       - uses: actions/checkout@v4
-      - name: Check the server address
-        run: test -n "$URL" || { echo "::error::Set the repository variable PUBLIC_URL."; exit 1; }
-        env: { URL: "${{ vars.PUBLIC_URL }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - uses: actions/setup-java@v4
@@ -23,7 +22,7 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       # Signed with the template's debug key: fine for installing directly, not accepted by Google Play.
       - run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-        env: { EXPO_PUBLIC_API_URL: "${{ vars.PUBLIC_URL }}" }
+        env: { EXPO_PUBLIC_API_URL: "${{ env.SERVER_URL }}" }
       - run: cp android/app/build/outputs/apk/release/app-release.apk ../JARVIS-AI-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: android, path: JARVIS-AI-android.apk, if-no-files-found: error }
@@ -37,7 +36,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements-dev.txt -r requirements-wake.txt
       - run: test -n "$URL" && printf '%s' "$URL" > server.txt
-        env: { URL: "${{ vars.PUBLIC_URL }}" }
+        env: { URL: "${{ env.SERVER_URL }}" }
       - run: pyinstaller --noconfirm jarvis.spec
       - name: The packaged app starts
         run: timeout 60 "dist/JARVIS AI/JARVIS AI.exe" --self-test
