@@ -1,6 +1,6 @@
 # What has been verified
 
-Last updated 28 December 2026. Update this file when something on the untested list is tried.
+Last updated 29 December 2026. Update this file when something on the untested list is tried.
 
 ## Automated tests
 
@@ -10,10 +10,12 @@ Last updated 28 December 2026. Update this file when something on the untested l
 | Web units | 14 passed | API client, chat state, approval cards, safe rendering |
 | Web in Chromium, against the real backend | 13 passed | Registration to finished task on desktop and phone sizes, sync between two devices, files, voice, lost connection, administration |
 | Mobile | 4 passed | Sign-in, navigation, streaming chat, refused microphone, notification planning |
-| Windows app, run on Linux | 28 passed | Local agent limits, voice handling, and the whole window against the real backend |
+| Windows app, on Linux and on GitHub's Windows machines | Passed | Local agent limits, voice handling, and the whole window against the real backend |
 
 The tests use a scripted language model (`backend/tests/stub_llm.py`), not a real one. Outside services are
 replaced by recorded-style answers. Voice tests use simulated sound or simulated recognition.
+
+On 29 December 2026 all suites also passed on GitHub, where the container image was built and started.
 
 Also checked: a production start on PostgreSQL from a clean install, Android and iOS JavaScript bundles, Android
 project generation, and known vulnerabilities. None were found in the backend, web or Windows dependencies. The mobile
@@ -31,7 +33,7 @@ project has 7 reports in packages used by Expo and react-native-svg, waiting for
 | Push notifications to browsers and phones | Set the VAPID keys, allow notifications and set a reminder |
 | The Android app on a device | Run the `Build apps` workflow and install the APK |
 | The iOS app | Needs an Apple Developer account and an EAS build |
-| The Windows app on Windows, its package, microphone, voices and wake phrase | Run the `Build apps` workflow and start the result |
-| The container image and GitHub workflows | They run on the first push |
+| The packaged Windows app, and its microphone, voices and wake phrase | Run the `Build apps` workflow and start the result |
+| The `Build apps` and `Deliver reminders` workflows | Run them after deployment |
 | Public deployment | Follow DEPLOYMENT.md |
 | Firefox and Safari | Open the site and repeat the main steps |
