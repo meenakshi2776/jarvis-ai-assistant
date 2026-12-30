@@ -131,6 +131,8 @@ class Message(PK, Owned, Base):
     role: Mapped[str] = mapped_column(String(10))
     content: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(12), default="complete")  # complete|interrupted
+    # [{"id", "filename", "content_type"}]: a snapshot, so the message still names deleted files.
+    attachments: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

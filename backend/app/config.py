@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     llm_provider: str = ""  # openai | groq | gemini | openrouter | anthropic | custom
     llm_api_key: str = ""
     llm_model: str = ""
+    # Answers messages with photos. Leave empty to turn photos off for the shared model.
+    llm_vision_model: str = ""
     llm_base_url: str = ""  # only read when LLM_PROVIDER=custom
     llm_timeout_seconds: float = 60
 

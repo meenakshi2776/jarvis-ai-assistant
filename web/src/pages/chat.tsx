@@ -2,9 +2,10 @@ import { useEffect, useReducer, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { ArrowUp, History, Loader2, Mic, Pencil, Plus, Search, Square, Trash2, VolumeX } from "lucide-react"
 import { chatReducer, emptyChat } from "@shared/chat"
-import type { Conversation, ConversationDetail } from "@shared/types"
+import type { Attachment, Conversation, ConversationDetail } from "@shared/types"
 import { when } from "@shared/time"
 import { api, errorText, live, useAction, useData, useLiveState, useMe, useToast } from "../app"
+import { AttachButton, AttachmentTray, dropAndPaste, useAttachments } from "../ui/attach"
 import { Confirm, Dialog, LoadState } from "../ui/kit"
 import { Bubble, Text, ToolCard } from "../ui/message"
 import { useTalkButton, useVoice } from "../voice"
@@ -80,6 +81,7 @@ export function ChatPage() {
   const chatRef = useRef(chat)
   chatRef.current = chat
 
+  const files = useAttachments()
   const voice = useVoice(me.assistant, (heard) => send(heard, true), (message) => toast(message, true))
   const talk = useTalkButton(voice)
   const speak = useRef(voice.speak)
@@ -87,18 +89,24 @@ export function ChatPage() {
   const speakReplies = useRef(false)
   speakReplies.current = me.assistant.speak_replies
 
-  function send(message: string, bySpeech = false) {
+  function send(message: string, bySpeech = false, given?: Attachment[]) {
     message = message.trim()
-    if (!message || chatRef.current.draft) return
+    if ((!message && !files.items.length && !given?.length) || chatRef.current.draft) return
+    if (files.uploading) {
+      setText(message)
+      return toast("Wait for the upload to finish, then send again.", true)
+    }
     voice.silence()
-    if (!live.send({ type: "chat", text: message, conversation_id: chatRef.current.conversationId })) {
+    const attachments = given ?? files.items.map((i) => i.doc!)
+    if (!live.send({ type: "chat", text: message, conversation_id: chatRef.current.conversationId, attachments: attachments.map((a) => a.id) })) {
       setText(message)
       return toast("Not connected yet. Your message is kept; send it again in a moment.", true)
     }
     spoken.current = bySpeech
     pinned.current = true
     setText("")
-    dispatch({ type: "send", text: message })
+    if (!given) files.take()
+    dispatch({ type: "send", text: message, attachments })
   }
 
   useEffect(() => live.on((event) => {
@@ -129,10 +137,10 @@ export function ChatPage() {
 
   // A question typed or spoken on the home page arrives through the navigation state.
   useEffect(() => {
-    const state = location.state as { ask?: string; spoken?: boolean } | null
-    if (!state?.ask || connection !== "online") return
+    const state = location.state as { ask?: string; spoken?: boolean; attachments?: Attachment[] } | null
+    if ((!state?.ask && !state?.attachments?.length) || connection !== "online") return
     void navigate(location.pathname, { replace: true, state: null })
-    send(state.ask, state.spoken)
+    send(state.ask ?? "", state.spoken, state.attachments ?? [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, connection])
 
@@ -144,7 +152,7 @@ export function ChatPage() {
     <div className="flex min-h-0 flex-1">
       <aside className="hidden w-72 shrink-0 flex-col border-r border-line p-3 lg:flex"><List current={chat.conversationId} /></aside>
       {drawer && <Dialog title="Conversations" onClose={() => setDrawer(false)}><div className="flex h-[65vh]"><List current={chat.conversationId} onPick={() => setDrawer(false)} /></div></Dialog>}
-      <section className="flex min-w-0 flex-1 flex-col" aria-label="Conversation">
+      <section className="flex min-w-0 flex-1 flex-col" aria-label="Conversation" {...dropAndPaste(files)}>
         <div className="flex items-center justify-between border-b border-line px-2 lg:hidden">
           <button className="btn text-soft" onClick={() => setDrawer(true)}><History className="size-5" aria-hidden /> Conversations</button>
           <Link to="/chat" className="btn text-soft"><Plus className="size-5" aria-hidden /> New</Link>
@@ -158,7 +166,7 @@ export function ChatPage() {
             {!loading && !chat.messages.length && (
               <div className="pt-[12vh]">
                 <h1 className="text-3xl">What can I do for you?</h1>
-                <p className="mt-2 max-w-prose text-soft">Ask a question, or have {me.assistant.name} set a reminder, add a task, check the weather or look through your files.</p>
+                <p className="mt-2 max-w-prose text-soft">Ask a question, or have {me.assistant.name} set a reminder, add a task, check the weather, or look at a photo or file you attach.</p>
               </div>
             )}
             {chat.messages.map((m) => <Bubble key={m.id} message={m} speak={voice.speak} onTool={(tool) => dispatch({ type: "tool", tool })} />)}
@@ -175,7 +183,10 @@ export function ChatPage() {
         </div>
         <form className="mx-auto w-full max-w-3xl px-4 pb-4 pt-2" onSubmit={(e) => { e.preventDefault(); send(text) }}>
           {voice.state === "listening" && <p className="pb-2 text-signal-text" role="status">{voice.interim || "Listening. Tap the microphone when you finish."}</p>}
-          <div className="flex items-end gap-1 rounded-lg border border-line bg-panel p-1.5 focus-within:border-signal">
+          <div className="rounded-lg border border-line bg-panel p-1.5 focus-within:border-signal">
+          <AttachmentTray files={files} />
+          <div className="flex items-end gap-1">
+            <AttachButton files={files} />
             <textarea className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 field-sizing-content outline-none placeholder:text-soft" rows={1}
               value={text} maxLength={8000} onChange={(e) => setText(e.target.value)} aria-label="Message" placeholder={`Message ${me.assistant.name}`}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text) } }} />
@@ -186,7 +197,8 @@ export function ChatPage() {
             </button>
             {draft
               ? <button type="button" className="btn btn-plain w-11 px-0" aria-label="Stop answering" onClick={() => live.send({ type: "chat.cancel" })}><Square className="size-4" /></button>
-              : <button className="btn btn-main w-11 px-0" aria-label="Send" disabled={!text.trim()}><ArrowUp className="size-5" /></button>}
+              : <button className="btn btn-main w-11 px-0" aria-label="Send" disabled={(!text.trim() && !files.items.length) || files.uploading}><ArrowUp className="size-5" /></button>}
+          </div>
           </div>
         </form>
       </section>

@@ -56,6 +56,7 @@ def server(tmp_path_factory):
         "LLM_PROVIDER": "custom",
         "LLM_BASE_URL": "http://127.0.0.1:9200/v1",
         "LLM_MODEL": "stub",
+        "LLM_VISION_MODEL": "stub-sees",
     }
     subprocess.run([PYTHON, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
     jobs = [
@@ -77,6 +78,9 @@ def server(tmp_path_factory):
 
 
 def test_whole_app(qt, server, config, store, tmp_path, monkeypatch):
+    from PySide6.QtGui import QPixmap
+    from PySide6.QtWidgets import QLabel
+
     from jarvis_desktop.widgets import ToolCard
     from jarvis_desktop.window import Window
 
@@ -131,6 +135,19 @@ def test_whole_app(qt, server, config, store, tmp_path, monkeypatch):
     # The web app cannot use this computer.
     reply = web.post("/api/chat", json={"text": "find files named budget"}).json()["message"]
     assert "not available" in reply["tools"][0]["result"]
+
+    # A photo and a document in one message.
+    picture = QPixmap(900, 600)
+    picture.fill("#2a7")
+    picture.save(str(tmp_path / "leaf.png"))
+    (tmp_path / "bad.png").write_text("x")
+    window.attach([str(tmp_path / "leaf.png"), str(tmp_path / "bad.png")])
+    spin(qt, lambda: not window.uploads)
+    assert [d["filename"] for d in window.attached] == ["leaf.jpg"]
+    window.say("", new=True)
+    spin(qt, lambda: window.draft is None)
+    assert window.draft_text == "I can see 1 photo." and not window.attached
+    spin(qt, lambda: any(w.accessibleName() == "leaf.jpg" for w in window.findChildren(QLabel)))
 
     # Deleting needs approval on a card.
     window.say("delete the task")

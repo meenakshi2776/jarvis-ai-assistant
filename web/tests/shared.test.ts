@@ -4,7 +4,7 @@ import { chatReducer, emptyChat, speakable, type ChatAction } from "@shared/chat
 import { dayFraction, greeting, toLocalInput, when } from "@shared/time"
 import type { Message, ToolExecution } from "@shared/types"
 
-const message = (over: Partial<Message> = {}): Message => ({ id: "m", conversation_id: "c", role: "assistant", content: "hi", status: "complete", created_at: "", tools: [], ...over })
+const message = (over: Partial<Message> = {}): Message => ({ id: "m", conversation_id: "c", role: "assistant", content: "hi", status: "complete", created_at: "", attachments: [], tools: [], ...over })
 const tool = (status: ToolExecution["status"]): ToolExecution => ({ id: "t", conversation_id: "c", message_id: null, tool: "x", label: "X", arguments: {}, status, result: "", created_at: "" })
 const play = (...actions: ChatAction[]) => actions.reduce(chatReducer, emptyChat)
 

@@ -52,10 +52,10 @@ release. Apple charges yearly.
   remembers, and you can delete your account and data in the app.
 - **Privacy policy:** `https://<address>/privacy`
 - **Account deletion address:** `https://<address>/settings/account`
-- **Data collected:** name, email address, messages, files, voice recordings (processed, not stored), and
+- **Data collected:** name, email address, messages, photos and files, voice recordings (processed, not stored), and
   usage counts. Linked to the account, not used for tracking or advertising, encrypted in transit, and
   deletable by the user.
-- **Permissions:** the microphone while the talk button is in use, notifications, and exact alarms for
+- **Permissions:** the camera when taking a photo to attach, the microphone while the talk button is in use, notifications, and exact alarms for
   reminders.
 - **AI content:** answers are generated. State this in the listing and complete each store's AI and content
   rating questions. Google Play expects a way to report offensive AI answers in the app. That is not built

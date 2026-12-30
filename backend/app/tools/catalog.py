@@ -464,7 +464,8 @@ def read_webpage(ctx: Context, a: ReadPage):
 
 
 def _has_documents(ctx: Context) -> bool:
-    return ctx.db.query(Document.id).filter_by(user_id=ctx.user.id).first() is not None
+    # Photos have no text to search. They are shown to the model directly.
+    return ctx.db.query(DocumentChunk.id).filter_by(user_id=ctx.user.id).first() is not None
 
 
 @tool(
@@ -472,7 +473,9 @@ def _has_documents(ctx: Context) -> bool:
 )
 def list_documents(ctx: Context, a: NoArgs):
     rows = (
-        ctx.db.query(Document).filter_by(user_id=ctx.user.id).order_by(Document.created_at.desc())
+        ctx.db.query(Document)
+        .filter(Document.user_id == ctx.user.id, Document.content_type != "image/jpeg")
+        .order_by(Document.created_at.desc())
     )
     return [
         {"id": d.id, "filename": d.filename, "pages": d.pages, "uploaded": ctx.show(d.created_at)}

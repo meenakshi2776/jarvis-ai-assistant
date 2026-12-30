@@ -223,6 +223,22 @@ class Message(QWidget):
         self.actions.setVisible(False)
         self.set_text(text)
 
+    def add_photo(self, pixmap, name: str) -> None:
+        photo = QLabel()
+        photo.setAccessibleName(name)
+        keep, smooth = (
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        photo.setPixmap(pixmap.scaled(320, 240, keep, smooth))
+        photo.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.tools.addWidget(photo)
+
+    def add_file(self, name: str) -> None:
+        line = label(name, "soft")
+        line.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.tools.addWidget(line)
+
     def set_text(self, text: str, finished=True) -> None:
         self.text = text
         # Images in an answer could report back to whoever wrote it, so only their text is shown.

@@ -18,14 +18,15 @@ Report a vulnerability through GitHub's private vulnerability reporting, not a p
   account cannot attach another person's Google account. Tokens are encrypted and revoked on disconnect.
 - **Web pages** fetched for a person cannot reach private networks. The checked address is the one connected to, and
   redirects are checked again.
-- **Uploads** are limited in size and total, identified by content, and downloaded only as attachments.
+- **Uploads** are limited in size and total, identified by content, and downloaded only as attachments. Photos are
+  decoded and saved again, which removes location and camera details.
 - **Browser.** A strict content security policy, no framing, no referrer. Answers cannot load images or run scripts.
 - **Logs.** Error logs hold the type and place of an error, not its message. The administrator pages show counts and
   account status only.
 
 ## Known limits
 
-- Text in web pages, documents and email can try to manipulate a language model. The model is told to treat it as
+- Text in web pages, documents, photos and email can try to manipulate a language model. The model is told to treat it as
   information, and approval protects the actions that delete, send or change a calendar. Reading a web page or saving
   a memory does not need approval, so a hostile page could cause an unwanted lookup or memory. Check saved memories in
   Settings.

@@ -97,9 +97,11 @@ class Api:
         self.token, self.refresh_token = "", None
         self.store.write(None)
 
-    def call(self, method: str, path: str, **kwargs):
+    def call(self, method: str, path: str, raw=False, **kwargs):
         headers = {"Authorization": f"Bearer {self.access_token()}"}
         response = self._check(self._send(method, path, headers=headers, **kwargs))
+        if raw:
+            return response.content
         return json.loads(response.content) if response.content else None
 
     def get(self, path: str):

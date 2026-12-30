@@ -1,9 +1,10 @@
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from PySide6.QtCore import QDateTime, QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtNetwork import QAbstractSocket
 from PySide6.QtWebSockets import QWebSocket
 from PySide6.QtWidgets import (
@@ -34,6 +35,9 @@ from .api import Api, ApiError
 from .config import ALLOW, ASK, OFF, Config
 from .voice import Recorder, VoiceError, WakeListener
 from .widgets import Dial, Message, ToolCard, button, clear, label
+
+MAX_FILES = 5
+ATTACHABLE = "jpg jpeg png webp gif pdf docx xlsx pptx txt md csv".split()
 
 
 class _Signals(QObject):
@@ -170,6 +174,8 @@ class Window(QMainWindow):
         self.draft: Message | None = None
         self.draft_tools: dict[str, dict] = {}
         self.spoken = False
+        self.attached: list[dict] = []
+        self.uploads = 0
         self.recorder: Recorder | None = None
         self.wake: WakeListener | None = None
         self.speech = None
@@ -297,6 +303,8 @@ class Window(QMainWindow):
         self.notice.hide()
         box.addWidget(self.notice)
         row = QHBoxLayout()
+        self.tray_row = QHBoxLayout()
+        box.addLayout(self.tray_row)
         self.input = QPlainTextEdit()
         self.input.setPlaceholderText("Message. Press Ctrl+Enter to send.")
         self.input.setAccessibleName("Message")
@@ -304,6 +312,7 @@ class Window(QMainWindow):
         QShortcut(
             QKeySequence("Ctrl+Return"), self.input, lambda: self.say(self.input.toPlainText())
         )
+        row.addWidget(button("Attach", self.choose_files))
         row.addWidget(self.input, 1)
         self.talk = button("Talk", self.toggle_talk)
         row.addWidget(self.talk)
@@ -723,7 +732,7 @@ class Window(QMainWindow):
 
         def show(detail):
             for m in detail["messages"]:
-                self.add_message(m["role"], m["content"], m["tools"])
+                self.add_message(m["role"], m["content"], m["tools"], m["attachments"])
 
         self.jobs.run(lambda: self.api.get(f"/api/conversations/{conversation_id}"), show)
 
@@ -732,11 +741,75 @@ class Window(QMainWindow):
             self.remove(f"/api/conversations/{self.conversation}", self.history.currentText())
             self.open_conversation(None)
 
-    def add_message(self, role: str, text: str, tools=()) -> Message:
+    # --- Photos and files ------------------------------------------------------------------------
+
+    def choose_files(self):
+        kinds = " ".join(f"*.{k}" for k in ATTACHABLE)
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, "Attach", "", f"Photos and documents ({kinds})"
+        )
+        self.attach(paths)
+
+    def attach(self, paths: list[str]):
+        for path in paths:
+            if len(self.attached) + self.uploads >= MAX_FILES:
+                return self.show_notice(f"You can attach up to {MAX_FILES} files.")
+            self.uploads += 1
+
+            def upload(path=Path(path)):
+                if path.stat().st_size > 10 * 1024 * 1024:
+                    raise ApiError(f"{path.name} is larger than 10 MB.")
+                files = {"file": (path.name, path.read_bytes())}
+                return self.api.call("POST", "/api/documents", files=files)
+
+            def done(document):
+                self.uploads -= 1
+                self.attached.append(document)
+                self.show_attached()
+
+            def failed(error):
+                self.uploads -= 1
+                self.show_attached()
+                self.show_error(error)
+
+            self.jobs.run(upload, done, failed)
+        self.show_attached()
+
+    def detach(self, document: dict):
+        self.attached.remove(document)
+        self.show_attached()
+        self.jobs.run(lambda: self.api.call("DELETE", f"/api/documents/{document['id']}"))
+
+    def show_attached(self):
+        clear(self.tray_row)
+        for d in self.attached:
+            self.tray_row.addWidget(button(f"{d['filename']}  ✕", lambda d=d: self.detach(d)))
+        if self.uploads:
+            self.tray_row.addWidget(label("Uploading", "soft", wrap=False))
+        self.tray_row.addStretch()
+
+    def show_photo(self, message: Message, file: dict):
+        def done(data):
+            pixmap = QPixmap()
+            if pixmap.loadFromData(data):
+                message.add_photo(pixmap, file["filename"])
+
+        def failed(_):
+            message.add_file(f"{file['filename']} was deleted")
+
+        path = f"/api/documents/{file['id']}/file"
+        self.jobs.run(lambda: self.api.call("GET", path, raw=True), done, failed)
+
+    def add_message(self, role: str, text: str, tools=(), files=()) -> Message:
         message = Message(role, text, QGuiApplication.clipboard().setText)
         message.body.linkActivated.connect(self.open_link)
         message.speak.connect(self.say_aloud)
         self.fill_tools(message, tools)
+        for file in files:
+            if file["content_type"].startswith("image/"):
+                self.show_photo(message, file)
+            else:
+                message.add_file(file["filename"])
         self.messages.addWidget(message)
         return message
 
@@ -768,8 +841,11 @@ class Window(QMainWindow):
 
     def say(self, text: str, spoken=False, new=False):
         text = text.strip()
-        if not text or self.draft:
+        files = list(self.attached)
+        if self.draft or not (text or files):
             return
+        if self.uploads:
+            return self.show_notice("Wait for the upload to finish, then send again.")
         if not self.connected:
             return self.show_notice("Not connected yet. Try again in a moment.")
         self.go(1)
@@ -781,12 +857,21 @@ class Window(QMainWindow):
         self.spoken = spoken
         self.ask.clear()
         self.input.clear()
-        self.add_message("user", text)
+        self.attached.clear()
+        self.show_attached()
+        self.add_message("user", text, files=files)
         self.draft, self.draft_tools = self.add_message("assistant", ""), {}
         self.draft.set_text("Thinking", finished=False)
         self.draft_text = ""
         self.submit.setText("Stop")
-        self.send({"type": "chat", "text": text, "conversation_id": self.conversation})
+        self.send(
+            {
+                "type": "chat",
+                "text": text,
+                "conversation_id": self.conversation,
+                "attachments": [f["id"] for f in files],
+            }
+        )
 
     def chat_event(self, kind: str, event: dict):
         if kind == "chat.started":

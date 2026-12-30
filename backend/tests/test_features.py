@@ -125,7 +125,7 @@ def test_pdf_is_read_and_searched_by_page(alice, db):
 @pytest.mark.parametrize(
     ("name", "data", "reason"),
     [
-        ("a.exe", b"MZ\x00", "Upload a PDF"),
+        ("a.exe", b"MZ\x00", "Use a photo"),
         ("a.txt", b"%PDF-1.4 not text", "is a PDF"),
         ("a.pdf", b"%PDF-1.4 rubbish", "damaged"),
         ("a.txt", b"\xff\xfe\x00", "UTF-8"),

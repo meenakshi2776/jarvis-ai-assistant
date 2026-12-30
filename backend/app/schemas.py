@@ -34,6 +34,7 @@ def text(max_length: int, min_length: int = 1):
 Zone = Annotated[str, AfterValidator(_zone)]
 Password = Annotated[str, StringConstraints(min_length=10, max_length=128)]
 Priority = Literal["low", "normal", "high"]
+ChatText = text(8000, 0)
 TaskStatus = Literal["todo", "in_progress", "done"]
 Repeat = Literal["none", "daily", "weekly"]
 
@@ -191,6 +192,12 @@ class ToolExecutionOut(Out):
     created_at: datetime
 
 
+class AttachmentOut(Out):
+    id: str
+    filename: str
+    content_type: str
+
+
 class MessageOut(Out):
     id: str
     conversation_id: str
@@ -198,6 +205,7 @@ class MessageOut(Out):
     content: str
     status: str
     created_at: datetime
+    attachments: list[AttachmentOut] = []
     tools: list[ToolExecutionOut] = []
 
 
@@ -219,8 +227,9 @@ class RenameIn(In):
 
 
 class ChatIn(In):
-    text: text(8000)
+    text: ChatText = ""
     conversation_id: str | None = None
+    attachments: list[str] = Field(default=[], max_length=5)
 
 
 class ChatOut(BaseModel):

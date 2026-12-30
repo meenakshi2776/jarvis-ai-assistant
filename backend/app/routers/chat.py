@@ -51,7 +51,9 @@ async def chat(data: ChatIn, tasks: BackgroundTasks, user: User = Depends(curren
     """One message, one complete answer. Clients that stream use the WebSocket instead."""
     try:
         await engine.in_db(admit, user.id)
-        result = await engine.chat(user.id, data.text, data.conversation_id)
+        result = await engine.chat(
+            user.id, data.text, data.conversation_id, attachments=data.attachments
+        )
     except ProviderError as exc:
         raise HTTPException(502, str(exc)) from None
     tasks.add_task(engine.summarise_if_long, user.id, result["conversation_id"])
@@ -182,10 +184,10 @@ async def live(socket: WebSocket):
     await conn.send({"type": "ready"})
     turn: asyncio.Task | None = None
 
-    async def answer(text: str, conversation_id: str | None):
+    async def answer(text: str, conversation_id: str | None, files: list[str]):
         try:
             await engine.in_db(admit, user.id)
-            result = await engine.chat(user.id, text, conversation_id, conn.send, conn)
+            result = await engine.chat(user.id, text, conversation_id, conn.send, conn, files)
             await conn.send({"type": "chat.done", **result})
             await engine.summarise_if_long(user.id, result["conversation_id"])
         except asyncio.CancelledError:
@@ -205,7 +207,8 @@ async def live(socket: WebSocket):
             kind = data.get("type")
             if kind == "chat":
                 text = str(data.get("text", "")).strip()
-                if not text or len(text) > 8000:
+                files = data.get("attachments") or []
+                if len(text) > 8000 or not (text or files) or not isinstance(files, list):
                     await conn.send(
                         {"type": "chat.error", "detail": "Messages can have 1 to 8000 characters."}
                     )
@@ -214,7 +217,9 @@ async def live(socket: WebSocket):
                         {"type": "chat.error", "detail": "An answer is already being written."}
                     )
                 else:
-                    turn = asyncio.create_task(answer(text, data.get("conversation_id") or None))
+                    turn = asyncio.create_task(
+                        answer(text, data.get("conversation_id") or None, files)
+                    )
             elif kind == "chat.cancel":
                 if turn and not turn.done():
                     turn.cancel()

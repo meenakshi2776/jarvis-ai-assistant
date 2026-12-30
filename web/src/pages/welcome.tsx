@@ -165,9 +165,9 @@ export function PrivacyPage() {
       <h1 className="text-4xl">How your data is handled</h1>
       <div className="mt-6 space-y-5 [&_h2]:pt-3 [&_h2]:text-xl">
         <h2>What is stored</h2>
-        <p>Your account details, conversations, memories, tasks, reminders, uploaded files, settings, and a history of what the assistant did. Passwords are stored only as Argon2 hashes. Connected account tokens and your own API key are encrypted.</p>
+        <p>Your account details, conversations, memories, tasks, reminders, uploaded files, settings, and a history of what the assistant did. Location and camera details are removed from photos. Passwords are stored only as Argon2 hashes. Connected account tokens and your own API key are encrypted.</p>
         <h2>Who receives it</h2>
-        <p>To answer you, your message, recent conversation, saved memories and any tool results are sent to the AI provider that this server, or your own API key, uses. Weather, currency, news, Wikipedia and web search requests go to those services without your name or email.</p>
+        <p>To answer you, your message, attached photos and files, recent conversation, saved memories and any tool results are sent to the AI provider that this server, or your own API key, uses. Weather, currency, news, Wikipedia and web search requests go to those services without your name or email.</p>
         <p>Voice input uses your browser's or phone's own recogniser where there is one. In Chrome, that sends audio to Google. Otherwise the recording goes to the server's speech provider. This server does not keep recordings.</p>
         <h2>What the administrator can see</h2>
         <p>Email address, name, account status and usage counts. The administrator dashboard does not show conversations, memories, files or tokens. Someone who runs the server has access to its database, as with any hosted service.</p>

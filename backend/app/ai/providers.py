@@ -2,7 +2,7 @@
 
 Conversations are passed in a neutral form and each provider translates them:
 
-    {"role": "user", "content": str}
+    {"role": "user", "content": str, "images": [base64 JPEG, ...]}
     {"role": "assistant", "content": str, "tool_calls": [ToolCall, ...]}
     {"role": "tool", "id": str, "content": str}
 
@@ -27,6 +27,39 @@ PROVIDERS = [*OPENAI_COMPATIBLE, "anthropic"]
 
 class ProviderError(RuntimeError):
     """The message is safe to show to the user."""
+
+    def __init__(self, message: str, status: int = 0):
+        super().__init__(message)
+        self.status = status
+
+
+class ThinkingFilter:
+    """Removes a leading <think>…</think> block that some open models write before their answer."""
+
+    START, END = "<think>", "</think>"
+
+    def __init__(self):
+        self.held, self.state = "", "start"
+
+    def feed(self, text: str) -> str:
+        if self.state == "done":
+            return text
+        self.held += text
+        if self.state == "start":
+            seen = self.held.lstrip()
+            if len(seen) < len(self.START) and self.START.startswith(seen):
+                return ""
+            if not seen.startswith(self.START):
+                self.state = "done"
+                return self.held
+            self.state = "thinking"
+        if self.END not in self.held:
+            return ""
+        self.state = "done"
+        return self.held.split(self.END, 1)[1].lstrip()
+
+    def rest(self) -> str:
+        return self.held if self.state == "start" else ""
 
 
 @dataclass
@@ -61,7 +94,13 @@ def _raise_for(status: int) -> None:
         raise ProviderError("The AI provider's usage limit was reached. Try again shortly.")
     if status >= 500:
         raise ProviderError("The AI provider is having problems. Try again shortly.")
-    raise ProviderError(f"The AI provider refused the request ({status}).")
+    if status == 413:
+        raise ProviderError(
+            "That is too much at once for the AI provider. Send fewer files, or start a new "
+            "conversation.",
+            status,
+        )
+    raise ProviderError(f"The AI provider refused the request ({status}).", status)
 
 
 async def _sse(client: httpx.AsyncClient, url: str, **kwargs) -> AsyncIterator[dict]:
@@ -105,6 +144,13 @@ class OpenAICompatible:
                 out.append(
                     {"role": "assistant", "content": m["content"] or None, "tool_calls": calls}
                 )
+            elif m.get("images"):
+                parts = [{"type": "text", "text": m["content"]}] if m["content"] else []
+                parts += [
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}
+                    for data in m["images"]
+                ]
+                out.append({"role": m["role"], "content": parts})
             else:
                 out.append({"role": m["role"], "content": m["content"]})
         return out
@@ -131,6 +177,7 @@ class OpenAICompatible:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         calls: dict[int, ToolCall] = {}
         usage = None
+        thinking = ThinkingFilter()
         async with httpx.AsyncClient(timeout=self.timeout, transport=self.transport) as client:
             async for data in _sse(client, self.url, headers=headers, json=body):
                 if data.get("error"):
@@ -142,8 +189,8 @@ class OpenAICompatible:
                     )
                 for choice in data.get("choices") or []:
                     delta = choice.get("delta") or {}
-                    if delta.get("content"):
-                        yield TextDelta(delta["content"])
+                    if delta.get("content") and (shown := thinking.feed(delta["content"])):
+                        yield TextDelta(shown)
                     for position, part in enumerate(delta.get("tool_calls") or []):
                         index = part.get("index")
                         index = position if index is None else index
@@ -152,6 +199,8 @@ class OpenAICompatible:
                         fn = part.get("function") or {}
                         call.name += fn.get("name") or ""
                         call.arguments += fn.get("arguments") or ""
+        if left := thinking.rest():
+            yield TextDelta(left)
         for index, call in sorted(calls.items()):
             call.id = call.id or f"call_{index}"
             yield call
@@ -176,6 +225,9 @@ class Anthropic:
             else:
                 role = m["role"]
                 blocks = [{"type": "text", "text": m["content"]}] if m["content"] else []
+                for data in m.get("images") or []:
+                    source = {"type": "base64", "media_type": "image/jpeg", "data": data}
+                    blocks.append({"type": "image", "source": source})
                 for c in m.get("tool_calls") or []:
                     try:
                         arguments = json.loads(c.arguments or "{}")

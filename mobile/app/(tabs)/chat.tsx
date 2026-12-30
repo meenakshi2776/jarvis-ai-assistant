@@ -5,7 +5,8 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platfo
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { chatReducer, emptyChat } from "@shared/chat"
 import { when } from "@shared/time"
-import type { Conversation, ConversationDetail, Message, ToolExecution } from "@shared/types"
+import type { Attachment, Conversation, ConversationDetail, Message, ToolExecution } from "@shared/types"
+import { MessageFiles, Tray, useAttachments } from "../../src/attach"
 import { Markdown } from "../../src/markdown"
 import { api, attempt, errorText, live, useData, useLiveState, useMe } from "../../src/session"
 import { Button, Field, Icon, IconButton, Load, Row, s, Screen, T, useTheme } from "../../src/ui"
@@ -68,7 +69,7 @@ function History({ close, open }: { close: () => void; open: (id: string) => voi
 export default function Chat() {
   const me = useMe()
   const theme = useTheme()
-  const params = useLocalSearchParams<{ ask?: string; spoken?: string; open?: string; nonce?: string }>()
+  const params = useLocalSearchParams<{ ask?: string; spoken?: string; open?: string; nonce?: string; attach?: string }>()
   const connection = useLiveState()
   const [chat, dispatch] = useReducer(chatReducer, emptyChat)
   const [text, setText] = useState("")
@@ -78,16 +79,26 @@ export default function Chat() {
   current.current = chat
   const spoken = useRef(false)
 
-  const send = useCallback((message: string, bySpeech = false) => {
+  const files = useAttachments()
+  const tray = useRef(files)
+  tray.current = files
+
+  const send = useCallback((message: string, bySpeech = false, given?: Attachment[]) => {
     message = message.trim()
-    if (!message || current.current.draft) return
-    if (!live.send({ type: "chat", text: message, conversation_id: current.current.conversationId })) {
+    const attachments = given ?? tray.current.ready
+    if ((!message && !attachments.length) || current.current.draft) return
+    if (!given && tray.current.uploading) {
+      setText(message)
+      return Alert.alert("Still uploading", "Wait for the upload to finish, then send again.")
+    }
+    if (!live.send({ type: "chat", text: message, conversation_id: current.current.conversationId, attachments: attachments.map((a) => a.id) })) {
       setText(message)
       return Alert.alert("Not connected yet", "Your message is kept. Send it again in a moment.")
     }
     spoken.current = bySpeech
     setText("")
-    dispatch({ type: "send", text: message })
+    if (!given) tray.current.clear()
+    dispatch({ type: "send", text: message, attachments })
   }, [])
   const voice = useVoice(me.assistant, (heard) => send(heard, true))
   const talk = useTalk(voice)
@@ -120,17 +131,20 @@ export default function Chat() {
       handled.current = params.nonce
       dispatch({ type: "reset" })
       current.current = emptyChat
-      send(params.ask, params.spoken === "1")
+      send(params.ask, params.spoken === "1", params.attach ? [JSON.parse(params.attach) as Attachment] : [])
     }
-  }, [params.nonce, params.ask, params.open, params.spoken, connection, open, send])
+  }, [params.nonce, params.ask, params.open, params.spoken, params.attach, connection, open, send])
 
   const draft = chat.draft
   const rows: Message[] = draft
-    ? [...chat.messages, { id: "draft", conversation_id: "", role: "assistant", content: draft.text, status: "complete", created_at: "", tools: draft.tools }]
+    ? [...chat.messages, { id: "draft", conversation_id: "", role: "assistant", content: draft.text, status: "complete", created_at: "", attachments: [], tools: draft.tools }]
     : chat.messages
 
   const render = ({ item }: { item: Message }) => item.role === "user" ? (
-    <View style={{ alignSelf: "flex-end", maxWidth: "85%", backgroundColor: theme.raised, borderRadius: 12, borderBottomRightRadius: 3, paddingHorizontal: 14, paddingVertical: 10 }}><T selectable>{item.content}</T></View>
+    <View style={{ alignSelf: "flex-end", alignItems: "flex-end", maxWidth: "85%", gap: 8 }}>
+      <MessageFiles files={item.attachments} />
+      {!!item.content && <View style={{ backgroundColor: theme.raised, borderRadius: 12, borderBottomRightRadius: 3, paddingHorizontal: 14, paddingVertical: 10 }}><T selectable>{item.content}</T></View>}
+    </View>
   ) : (
     <View style={{ gap: 8 }}>
       {item.tools.map((t) => <ToolCard key={t.id} tool={t} onChange={(tool) => dispatch(draft ? { type: "chat.tool", tool } : { type: "tool", tool })} />)}
@@ -153,18 +167,20 @@ export default function Chat() {
         {loading ? <ActivityIndicator style={{ flex: 1 }} /> : (
           <FlatList inverted={rows.length > 0} data={[...rows].reverse()} keyExtractor={(m) => m.id} renderItem={render} keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 16, gap: 20 }}
-            ListEmptyComponent={<T tone="soft">Ask a question, or have {me.assistant.name} set a reminder, add a task, check the weather or look through your files.</T>} />
+            ListEmptyComponent={<T tone="soft">Ask a question, or have {me.assistant.name} set a reminder, add a task, check the weather, or look at a photo or file you attach.</T>} />
         )}
         {!!chat.error && <T tone="danger" style={{ paddingHorizontal: 16, paddingBottom: 8 }}>{chat.error}</T>}
         {voice.state === "listening" && <T tone="accent" style={{ paddingHorizontal: 16, paddingBottom: 6 }}>Listening. Tap the microphone when you finish.</T>}
+        <Tray files={files} />
         <View style={{ flexDirection: "row", alignItems: "flex-end", margin: 12, marginTop: 0, padding: 4, borderWidth: 1, borderColor: theme.line, borderRadius: 12, backgroundColor: theme.panel }}>
+          <IconButton name="attach" label="Attach photos or files" onPress={files.choose} />
           <TextInput accessibilityLabel="Message" placeholder={`Message ${me.assistant.name}`} placeholderTextColor={theme.soft} value={text} onChangeText={setText} multiline maxLength={8000}
             style={{ flex: 1, color: theme.ink, fontSize: 16, minHeight: 48, maxHeight: 140, paddingHorizontal: 12, paddingVertical: 12 }} />
           <Pressable accessibilityRole="button" accessibilityLabel={{ idle: "Talk", listening: "Finish talking", working: "Reading your recording", speaking: "Stop speaking" }[voice.state]} {...talk} disabled={voice.state === "working"} style={s.icon}>
             {voice.state === "working" ? <ActivityIndicator color={theme.soft} /> : <Icon name={({ idle: "mic-outline", listening: "mic", speaking: "volume-mute" } as const)[voice.state]} tone={voice.state === "idle" ? "soft" : "signal"} />}
           </Pressable>
           {draft ? <IconButton name="stop-circle-outline" tone="ink" label="Stop answering" onPress={() => live.send({ type: "chat.cancel" })} />
-            : <IconButton name="arrow-up-circle" size={30} tone={text.trim() ? "signal" : "line"} label="Send" onPress={() => send(text)} />}
+            : <IconButton name="arrow-up-circle" size={30} tone={text.trim() || files.ready.length ? "signal" : "line"} label="Send" onPress={() => send(text)} />}
         </View>
       </KeyboardAvoidingView>
       {history && <History close={() => setHistory(false)} open={(id) => void open(id)} />}

@@ -145,6 +145,6 @@ def model(monkeypatch):
                     yield event
 
     script = Script()
-    monkeypatch.setattr(engine, "provider_for", lambda db, user_id: script)
+    monkeypatch.setattr(engine, "provider_for", lambda db, user_id, photos=False: script)
     monkeypatch.setattr(get_settings(), "llm_provider", "custom")
     return script

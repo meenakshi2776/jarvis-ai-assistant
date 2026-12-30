@@ -50,11 +50,11 @@ def extract(filename: str, data: bytes) -> tuple[str, list[str]]:
             raise UnreadableDocument("This PDF is damaged and could not be read.") from exc
         if not "".join(pages).strip():
             raise UnreadableDocument(
-                "No text was found. Scanned PDFs need text recognition, which is not supported."
+                "No text was found, so this looks like a scan. Add a photo of the page instead."
             )
         return "application/pdf", pages
     if suffix not in ("txt", "md", "csv"):
-        raise UnreadableDocument("Upload a PDF, TXT, MD or CSV file.")
+        raise UnreadableDocument("Use a photo, PDF, Word, Excel, PowerPoint, TXT, MD or CSV file.")
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:

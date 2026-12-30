@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm"
 import { Check, ChevronRight, CircleAlert, CircleHelp, Copy, Loader2, Volume2, X } from "lucide-react"
 import type { Message, ToolExecution } from "@shared/types"
 import { api, useAction, useToast } from "../app"
+import { MessageFiles } from "./attach"
 
 const ICON = { running: Loader2, succeeded: Check, failed: CircleAlert, needs_confirmation: CircleHelp, declined: X }
 const WORD = { running: "Working", succeeded: "Done", failed: "Failed", needs_confirmation: "Needs your approval", declined: "Declined" }
@@ -64,7 +65,12 @@ export function Bubble({ message, speak, onTool }: {
 }) {
   const toast = useToast()
   if (message.role === "user") {
-    return <div className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-br-sm bg-raised px-4 py-2.5">{message.content}</div>
+    return (
+      <div className="space-y-2">
+        <MessageFiles files={message.attachments} />
+        {message.content && <div className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg rounded-br-sm bg-raised px-4 py-2.5">{message.content}</div>}
+      </div>
+    )
   }
   return (
     <div className="max-w-[72ch]">

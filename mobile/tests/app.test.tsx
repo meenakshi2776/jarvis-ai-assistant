@@ -86,8 +86,8 @@ test("sign in, move between screens, chat, and a refused microphone", async () =
   // Ask from home; the answer streams into the chat screen.
   await fireEvent.changeText(screen.getByLabelText("Ask JARVIS"), "hello")
   await fireEvent(screen.getByLabelText("Ask JARVIS"), "submitEditing")
-  await waitFor(() => expect(Socket.last.sent.at(-1)).toEqual({ type: "chat", text: "hello", conversation_id: null }))
-  const message = { conversation_id: "c", status: "complete", created_at: "", tools: [] }
+  await waitFor(() => expect(Socket.last.sent.at(-1)).toEqual({ type: "chat", text: "hello", conversation_id: null, attachments: [] }))
+  const message = { conversation_id: "c", status: "complete", created_at: "", attachments: [], tools: [] }
   await Socket.last.push({ type: "chat.started", conversation_id: "c", message: { ...message, id: "1", role: "user", content: "hello" } })
   await Socket.last.push({ type: "chat.delta", text: "Hi **Mee" })
   expect(await screen.findByText(/Hi \*\*Mee/)).toBeTruthy()

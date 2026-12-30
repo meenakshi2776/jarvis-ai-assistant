@@ -1,4 +1,4 @@
-import type { LiveEvent, Message, ToolExecution } from "./types"
+import type { Attachment, LiveEvent, Message, ToolExecution } from "./types"
 
 /** What a conversation screen shows. Pure, so the web and mobile apps share and test it. */
 export interface ChatState {
@@ -14,7 +14,7 @@ export const emptyChat: ChatState = { conversationId: null, messages: [], draft:
 export type ChatAction =
   | { type: "load"; id: string; messages: Message[] }
   | { type: "reset" }
-  | { type: "send"; text: string }
+  | { type: "send"; text: string; attachments?: Attachment[] }
   | { type: "tool"; tool: ToolExecution }
   | { type: "lost" }
   | LiveEvent
@@ -32,7 +32,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         draft: { text: "", tools: [], thinking: true },
         messages: [...state.messages, {
           id: "sending", conversation_id: state.conversationId ?? "", role: "user", content: action.text,
-          status: "complete", created_at: new Date().toISOString(), tools: [],
+          status: "complete", created_at: new Date().toISOString(), attachments: action.attachments ?? [], tools: [],
         }],
       }
     case "chat.started":
@@ -60,7 +60,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const { text, tools } = state.draft
       const partial: Message[] = text || tools.length
         ? [{ id: `partial-${state.messages.length}`, conversation_id: state.conversationId ?? "", role: "assistant",
-             content: text, status: "interrupted", created_at: new Date().toISOString(), tools }]
+             content: text, status: "interrupted", created_at: new Date().toISOString(), attachments: [], tools }]
         : []
       const error = action.type === "chat.error" ? action.detail
         : action.type === "lost" ? "The connection dropped. Reopen the conversation to see the full answer." : null

@@ -18,9 +18,10 @@ export interface ToolExecution {
   id: string; conversation_id: string | null; message_id: string | null; tool: string; label: string;
   arguments: Record<string, unknown>; status: ToolStatus; result: string; created_at: string;
 }
+export interface Attachment { id: string; filename: string; content_type: string }
 export interface Message {
   id: string; conversation_id: string; role: "user" | "assistant"; content: string;
-  status: "complete" | "interrupted"; created_at: string; tools: ToolExecution[];
+  status: "complete" | "interrupted"; created_at: string; attachments: Attachment[]; tools: ToolExecution[];
 }
 export interface Conversation {
   id: string; title: string; created_at: string; updated_at: string; snippet: string;

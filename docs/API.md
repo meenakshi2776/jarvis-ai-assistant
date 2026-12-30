@@ -24,7 +24,7 @@ The first message must be `{"type": "auth", "token": "...", "client": "web"}`. T
 
 | Client sends | Meaning |
 |---|---|
-| `{"type": "chat", "text": "...", "conversation_id": null}` | Ask |
+| `{"type": "chat", "text": "...", "conversation_id": null, "attachments": []}` | Ask. Attachments are IDs from `POST /api/documents` |
 | `{"type": "chat.cancel"}` | Stop the answer |
 | `{"type": "desktop.result", "id": "...", "ok": true, "result": ...}` | Outcome of a local action |
 | `{"type": "ping"}` | Keep the connection open |

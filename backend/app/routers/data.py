@@ -34,7 +34,7 @@ from ..schemas import (
     TaskPatch,
 )
 from ..security import current_user, owned
-from ..services import documents
+from ..services import attachments, documents
 from ..tools.catalog import MAX_ROWS
 
 router = APIRouter(prefix="/api")
@@ -187,8 +187,16 @@ def upload(file: UploadFile, user: User = Depends(current_user), db: Session = D
         raise HTTPException(413, f"Your {s.max_storage_mb} MB of storage is full.")
     raw_name = (file.filename or "file").replace("\\", "/").rsplit("/", 1)[-1]
     name = "".join(c for c in raw_name if c.isprintable()).strip()[-200:] or "file"
+    suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     try:
-        content_type, pages = documents.extract(name, data)
+        if suffix in attachments.PHOTO_TYPES:
+            data = attachments.photo(data)
+            name = name.rsplit(".", 1)[0] + ".jpg"
+            content_type, pages = "image/jpeg", []
+        elif suffix in attachments.OFFICE_TYPES:
+            content_type, pages = f"application/{suffix}", attachments.office(suffix, data)
+        else:
+            content_type, pages = documents.extract(name, data)
     except documents.UnreadableDocument as exc:
         raise HTTPException(422, str(exc)) from None
     row = Document(
@@ -196,7 +204,7 @@ def upload(file: UploadFile, user: User = Depends(current_user), db: Session = D
         filename=name,
         content_type=content_type,
         size_bytes=len(data),
-        pages=len(pages),
+        pages=max(1, len(pages)),
         data=data,
     )
     db.add(row)

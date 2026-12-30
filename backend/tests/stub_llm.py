@@ -33,6 +33,11 @@ def decide(messages):
                 return ("delete_task", {"id": items[0]["id"], "title": items[0]["title"]})
         return "That's done."
     text = last["content"]
+    if isinstance(text, list):
+        photos = sum(part["type"] == "image_url" for part in text)
+        return f"I can see {photos} photo{'s' if photos != 1 else ''}."
+    if "\nText of " in text:
+        return "The file begins: " + text.split(":\n", 1)[1][:60]
     if m := re.match(r"remind me to (.+)", text, re.I):
         at = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT09:00")
         return ("create_reminder", {"text": m[1], "remind_at": at})

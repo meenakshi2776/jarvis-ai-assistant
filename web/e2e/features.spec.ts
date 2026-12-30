@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { login, PASSWORD, register, say } from "./helpers"
 
 test("wrong password and closed pages", async ({ page }) => {
@@ -198,4 +198,49 @@ test("the administrator's timezone comes from the browser, once", async ({ brows
   await expect(page.getByText("Saved")).toBeVisible()
   await page.reload()
   await expect(page.getByLabel("Timezone")).toHaveValue("UTC")
+})
+
+const photo = async (page: Page, width = 3000, height = 2000) => Buffer.from(await page.evaluate(([w, h]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h
+  const x = c.getContext("2d")!; x.fillStyle = "#2a7"; x.fillRect(0, 0, w, h); x.fillStyle = "#fc3"; x.fillRect(w / 4, h / 4, w / 2, h / 2)
+  return c.toDataURL("image/png").split(",")[1]
+}, [width, height] as const), "base64")
+
+test("photos and documents in one message", async ({ page }) => {
+  await register(page)
+  await page.getByRole("link", { name: "Chat" }).click()
+  const upload = page.waitForRequest((r) => r.url().endsWith("/api/documents") && r.method() === "POST")
+  await page.getByTestId("attach").setInputFiles({ name: "garden.png", mimeType: "image/png", buffer: await photo(page) })
+  expect(Number((await (await upload).allHeaders())["content-length"])).toBeLessThan(200_000)
+  await page.getByTestId("attach").setInputFiles({ name: "wrong.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") })
+  await expect(page.getByText(/Use a photo, PDF, Word/)).toBeVisible()
+  await expect(page.getByRole("list", { name: "Attached" }).getByRole("listitem")).toHaveCount(1)
+  // Without any words.
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByText("I can see 1 photo.")).toBeVisible()
+  const picture = page.getByRole("img", { name: "garden.jpg" })
+  await expect(picture).toBeVisible()
+  expect(await picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1600)
+  await expect(page.getByRole("list", { name: "Attached" })).toHaveCount(0)
+  await page.reload()
+  await expect(picture).toBeVisible()
+
+  await page.getByRole("link", { name: "New conversation" }).click()
+  await page.getByTestId("attach").setInputFiles({ name: "wifi.txt", mimeType: "text/plain", buffer: Buffer.from("The wifi name is Lotus.") })
+  await say(page, "what is this")
+  await expect(page.getByText("The file begins: The wifi name is Lotus.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "wifi.txt" })).toBeVisible()
+})
+
+test("a photo from the home page, and removing one", async ({ page }) => {
+  await register(page)
+  const file = { name: "a.png", mimeType: "image/png", buffer: await photo(page, 60, 40) }
+  await page.getByTestId("attach").setInputFiles([file, { ...file, name: "b.png" }])
+  await page.getByRole("button", { name: "Remove a.png" }).click()
+  await page.getByLabel("Ask JARVIS").fill("What is it?")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByText("I can see 1 photo.")).toBeVisible()
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Files" }).click()
+  await expect(page.getByText("b.jpg", { exact: true })).toBeVisible()
+  await expect(page.getByText("a.jpg", { exact: true })).toHaveCount(0)
 })

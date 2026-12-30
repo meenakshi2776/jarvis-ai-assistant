@@ -44,7 +44,7 @@ const ToastContext = createContext<(message: string, bad?: boolean) => void>(() 
 export const useToast = () => useContext(ToastContext)
 
 export function errorText(error: unknown) {
-  return error instanceof ApiError ? error.message : "Something went wrong. Try again."
+  return error instanceof ApiError || (error instanceof Error && error.name === "Error") ? error.message : "Something went wrong. Try again."
 }
 
 export function Providers({ children }: { children: ReactNode }) {

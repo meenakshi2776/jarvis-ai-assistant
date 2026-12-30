@@ -19,6 +19,7 @@ project or database, not one that another app already uses.
 | `PUBLIC_URL` | `https://<service name>.onrender.com`, with no slash at the end |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your administrator account, with a password of 10 characters or more |
 | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | For example `groq`, your key, and a model ID with tool support from the provider's list |
+| `LLM_VISION_MODEL` | A model at the same provider that accepts images, for messages with photos. For Groq, `qwen/qwen3.8-27b` |
 | `STT_PROVIDER`, `STT_API_KEY`, `STT_MODEL` | Speech recognition for phones and Windows. A Groq or OpenAI key also works here, with one of that provider's transcription models |
 
 Leave a value empty to turn that feature off. Database migrations run at every start.

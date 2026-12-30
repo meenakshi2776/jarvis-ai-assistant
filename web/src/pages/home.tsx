@@ -5,6 +5,7 @@ import type { Conversation, Today } from "@shared/types"
 import { clock, greeting, when } from "@shared/time"
 import { useData, useLiveState, useMe, useToast } from "../app"
 import { Dial, type DayMark } from "../ui/dial"
+import { AttachButton, AttachmentTray, dropAndPaste, useAttachments } from "../ui/attach"
 import { LoadState } from "../ui/kit"
 import { useVoice } from "../voice"
 
@@ -20,7 +21,8 @@ export function HomePage() {
   const [text, setText] = useState("")
   const today = useData<Today>("/api/me/today", ["tasks", "reminders", "settings"])
   const recent = useData<Conversation[]>("/api/conversations?limit=4", ["conversations"])
-  const ask = (question: string, spoken = false) => void navigate("/chat", { state: { ask: question, spoken } })
+  const files = useAttachments()
+  const ask = (question: string, spoken = false) => void navigate("/chat", { state: { ask: question, spoken, attachments: files.take() } })
   const voice = useVoice(me.assistant, (heard) => ask(heard, true), (message) => toast(message, true))
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t) }, [])
@@ -64,10 +66,17 @@ export function HomePage() {
         </section>
       </div>
 
-      <form className="mt-8 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) ask(text.trim()) }}>
+      <form className="mt-8" {...dropAndPaste(files)} onSubmit={(e) => {
+        e.preventDefault()
+        if (!files.uploading && (text.trim() || files.items.length)) ask(text.trim())
+      }}>
+        <AttachmentTray files={files} />
+        <div className="flex gap-2">
+        <AttachButton files={files} />
         <input id="ask" className="field min-w-0 flex-1 bg-panel text-lg" value={text} onChange={(e) => setText(e.target.value)}
           maxLength={8000} placeholder={`Ask ${me.assistant.name} anything`} aria-label={`Ask ${me.assistant.name}`} />
-        <button className="btn btn-main w-13 px-0" aria-label="Send" disabled={!text.trim()}><ArrowUp className="size-5" /></button>
+        <button className="btn btn-main w-13 px-0" aria-label="Send" disabled={(!text.trim() && !files.items.length) || files.uploading}><ArrowUp className="size-5" /></button>
+        </div>
       </form>
       <div className="mt-3 flex flex-wrap gap-2">
         {QUICK.map((q) => (
