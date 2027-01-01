@@ -108,8 +108,12 @@ def _round(value: float) -> float | int:
     return int(value) if value == int(value) else round(value, 2)
 
 
+SMALL = 4500  # characters
+
+
 def overview(filename: str, data: bytes) -> str:
-    """Every column described in a line, with figures calculated from all rows."""
+    """Every column described in a line, with figures calculated from all rows. Small tables are
+    followed by all of their rows, so that questions about their content can be answered too."""
     header, rows = load(filename, data)
     lines = [f"{len(rows)} data rows, {len(header)} columns. Figures are calculated from all rows."]
     for at, name in enumerate(header[:30]):
@@ -137,7 +141,10 @@ def overview(filename: str, data: bytes) -> str:
             lines.append(f"- {name}: {len(counts)} different values{note}, from {low} to {high}")
         else:
             lines.append(f"- {name}: empty")
-    lines.append("First rows:")
+    whole = "\n".join(" | ".join(r) for r in [header, *rows])
+    if len(whole) <= SMALL:
+        return "\n".join([*lines, "All rows:", whole])
+    lines.append("First rows (read_document shows more):")
     lines += [" | ".join([*header][:30])] + [" | ".join(c[:40] for c in r[:30]) for r in rows[:4]]
     return "\n".join(lines)
 

@@ -253,8 +253,12 @@ def _opening_text(db: Session, user_id: str, attachments: list[dict]) -> str:
         if tables.is_table(a["filename"]):
             row = db.query(Document).filter_by(id=a["id"], user_id=user_id).one()
             try:
-                about = tables.overview(row.filename, row.data)[:budget]
-                out.append(f"Overview of the table {a['filename']}:\n{about}")
+                about = tables.overview(row.filename, row.data)[: budget + 1000]
+                out.append(
+                    f"Overview of the table {a['filename']}. If asked to summarise it, say what "
+                    f"the data shows and group written entries by theme; its layout matters least."
+                    f"\n{about}"
+                )
                 continue
             except tables.TableError:
                 pass  # shown as plain text instead

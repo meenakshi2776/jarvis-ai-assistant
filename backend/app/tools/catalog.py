@@ -524,8 +524,6 @@ def read_document(ctx: Context, a: ReadDocument):
     if a.part > parts:
         raise ToolError(f"This document has only {parts} parts.")
     rows = chunks.order_by(DocumentChunk.position).offset((a.part - 1) * size).limit(size)
-    if tables.is_table(doc.filename):
-        raise ToolError("Use analyse_table for this file. Its overview is in the conversation.")
     text = "\n".join(f"[page {c.page}] {c.content}" for c in rows)
     return {"file": doc.filename, "part": a.part, "parts": parts, "text": text}
 

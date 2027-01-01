@@ -91,3 +91,19 @@ def test_too_large_is_sent_again_smaller(alice, model):
     assert r.status_code == 200
     first, second = (len(s["messages"][-1]["content"]) for s in model.seen)
     assert second < first
+
+
+def test_small_tables_are_shown_whole_and_large_ones_can_be_read(alice, model):
+    rows = [
+        f"{i},2026-12-0{i % 4 + 1},Message number {i} about a delayed flight" for i in range(1, 13)
+    ]
+    small = add(alice, "tickets.csv", ("id,date,message\n" + "\n".join(rows)).encode())
+    model.rounds = [[TextDelta("ok")]]
+    alice.post("/api/chat", {"text": "summarise this", "attachments": [small["id"]]})
+    sent = model.seen[0]["messages"][-1]["content"]
+    assert all(f"Message number {i} about" in sent for i in range(1, 13)) and "theme" in sent
+    large = add(alice, "sales.csv", SALES)
+    call = ToolCall("1", "read_document", json.dumps({"document_id": large["id"]}))
+    model.rounds = [[call], [TextDelta("ok")]]
+    tool = alice.post("/api/chat", {"text": "x"}).json()["message"]["tools"][0]
+    assert tool["status"] == "succeeded" and "2026-01-01,South" in tool["result"]
