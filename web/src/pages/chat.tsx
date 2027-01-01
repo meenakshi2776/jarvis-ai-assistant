@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { ArrowUp, History, Loader2, Mic, Pencil, Plus, Search, Square, Trash2, VolumeX } from "lucide-react"
-import { chatReducer, emptyChat } from "@shared/chat"
+import { chatReducer, emptyChat, progressText } from "@shared/chat"
 import type { Attachment, Conversation, ConversationDetail } from "@shared/types"
 import { when } from "@shared/time"
 import { api, errorText, live, useAction, useData, useLiveState, useMe, useToast } from "../app"
@@ -174,7 +174,7 @@ export function ChatPage() {
               <div className="max-w-[72ch]" aria-busy="true">
                 {draft.tools.map((t) => <ToolCard key={t.id} tool={t} onChange={(tool) => dispatch({ type: "chat.tool", tool })} />)}
                 {draft.text && <Text>{draft.text}</Text>}
-                {draft.thinking && <p className="mt-1 flex items-center gap-2 text-soft"><Loader2 className="size-4 animate-spin" aria-hidden /> Thinking</p>}
+                {draft.thinking && <p className="mt-1 flex items-center gap-2 text-soft"><Loader2 className="size-4 animate-spin" aria-hidden /> {progressText(draft)}</p>}
               </div>
             )}
             {chat.error && <p role="alert" className="rounded-md border border-danger px-4 py-3">{chat.error}{chat.error.includes("API key") && <> <Link to="/settings/connections" className="font-semibold text-signal-text underline">Open settings</Link></>}</p>}

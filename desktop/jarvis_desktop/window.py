@@ -879,6 +879,9 @@ class Window(QMainWindow):
         elif kind == "chat.delta":
             self.draft_text += event["text"]
             self.draft.set_text(self.draft_text, finished=False)
+        elif kind == "chat.waiting" and not self.draft_text:
+            text = f"The AI service is busy. Continuing in about {event['seconds']} seconds"
+            self.draft.set_text(text, finished=False)
         elif kind == "chat.tool":
             self.draft_tools[event["tool"]["id"]] = event["tool"]
             self.fill_tools(self.draft, self.draft_tools.values())

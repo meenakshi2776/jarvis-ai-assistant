@@ -27,6 +27,11 @@ def photo(data: bytes) -> bytes:
             image = ImageOps.exif_transpose(image)
             image.thumbnail((MAX_SIDE, MAX_SIDE))
             image = image.convert("RGBA")
+            # Vision models misread small text, so small screenshots are enlarged.
+            factor = min(3, MAX_SIDE / max(image.size))
+            if factor > 1.15:
+                size = [round(side * factor) for side in image.size]
+                image = image.resize(size, Image.Resampling.LANCZOS)
             flat = Image.new("RGB", image.size, "white")
             flat.paste(image, mask=image.getchannel("A"))
     except UnidentifiedImageError:

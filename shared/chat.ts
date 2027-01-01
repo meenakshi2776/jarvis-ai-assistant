@@ -5,7 +5,7 @@ export interface ChatState {
   conversationId: string | null
   messages: Message[]
   /** Answer being written. Null when nothing is in progress. */
-  draft: { text: string; tools: ToolExecution[]; thinking: boolean } | null
+  draft: { text: string; tools: ToolExecution[]; thinking: boolean; waiting?: number } | null
   error: string | null
 }
 
@@ -44,7 +44,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       }
     case "chat.delta":
       if (!state.draft) return state
-      return { ...state, draft: { ...state.draft, text: state.draft.text + action.text, thinking: false } }
+      return { ...state, draft: { ...state.draft, text: state.draft.text + action.text, thinking: false, waiting: undefined } }
+    case "chat.waiting":
+      return state.draft ? { ...state, draft: { ...state.draft, thinking: true, waiting: action.seconds } } : state
     case "chat.tool": {
       if (!state.draft) return state
       const others = state.draft.tools.filter((t) => t.id !== action.tool.id)
@@ -77,6 +79,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return state
   }
 }
+
+export const progressText = (draft: NonNullable<ChatState["draft"]>) =>
+  draft.waiting ? `The AI service is busy. Continuing in about ${draft.waiting} seconds` : "Thinking"
 
 /** Markdown reads badly aloud, so keep only the words. */
 export function speakable(markdown: string): string {

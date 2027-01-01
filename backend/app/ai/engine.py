@@ -1,5 +1,6 @@
 """Runs one chat turn: context, model, tools, storage."""
 
+import asyncio
 import base64
 import json
 import logging
@@ -81,9 +82,37 @@ def provider_for(db: Session, user_id: str, photos: bool = False):
 PHOTO_RULES = (
     "The user attached a photo. Look at it closely before answering. State only what is visible in "
     "it, and copy names, numbers and text exactly as shown. Do not guess the app, device, place, "
-    "project or anything else that the photo does not show. Count items one by one. If something "
+    "project or anything else that the photo does not show. When asked how many, or to read a list, "
+    "first write the items as a numbered list exactly as shown, then give the last number as the "
+    "count. Look again at the photo each time, because earlier answers may be wrong. If something "
     "is unclear or cut off, say so."
 )
+
+
+# A photo uses a large share of a small per-minute allowance, so fewer tools are described with it.
+PHOTO_TOOLS = {"create_reminder", "create_task", "remember", "create_calendar_event", "search_web"}
+MAX_WAIT = 45
+RETRIES = 2
+
+
+async def patient_stream(provider, system, messages, tools, send):
+    """Stream an answer. If the provider says to wait a short time first, wait and try again."""
+    for attempt in range(RETRIES + 1):
+        started = False
+        try:
+            async for event in provider.stream(system, messages, tools):
+                started = True
+                yield event
+            return
+        except ProviderError as exc:
+            log.warning(
+                "AI provider error, status %s, retry after %ss", exc.status, exc.retry_after
+            )
+            wait = exc.retry_after
+            if exc.status != 429 or started or not 0 < wait <= MAX_WAIT or attempt == RETRIES:
+                raise
+            await send({"type": "chat.waiting", "seconds": round(wait) or 1})
+            await asyncio.sleep(wait + 0.5)
 
 
 def system_prompt(db: Session, user: User, summary: str) -> str:
@@ -361,6 +390,9 @@ async def chat(
         provider = await in_db(provider_for, user_id, True)  # a follow-up about an earlier photo
     if photos:
         system += "\n\n" + PHOTO_RULES
+    if any(map(is_photo, files)):  # later messages may be about anything, so they get every tool
+        tools = [t for t in tools if t["name"] in PHOTO_TOOLS]
+        offered = {t["name"] for t in tools}
     answer, total, tool_ids = "", Usage(0, 0), []
     status = "interrupted"
     saved = None
@@ -369,7 +401,7 @@ async def chat(
             piece, calls = "", []
             # The last round has no tools, so the model has to answer with what it found.
             available = tools if round_number < MAX_ROUNDS else []
-            async for event in provider.stream(system, messages, available):
+            async for event in patient_stream(provider, system, messages, available, send):
                 if isinstance(event, TextDelta):
                     if answer and not piece:
                         event.text = "\n\n" + event.text.lstrip()

@@ -6,8 +6,8 @@ Last updated 29 December 2026. Update this file when something on the untested l
 
 | Suite | Result | Covers |
 |---|---|---|
-| Backend, on SQLite and on PostgreSQL 16 | 123 passed on SQLite; 122 on PostgreSQL before the last change | Accounts, sessions, isolation, chat, tools, approvals, limits, documents, scheduling, administration |
-| Web units | 14 passed | API client, chat state, approval cards, safe rendering |
+| Backend, on SQLite and on PostgreSQL 16 | 129 passed | Accounts, sessions, isolation, chat, tools, approvals, limits, documents, scheduling, administration |
+| Web units | 15 passed | API client, chat state, approval cards, safe rendering |
 | Web in Chromium, against the real backend | 16 passed | Registration to finished task on desktop and phone sizes, sync between two devices, files, photos, voice, lost connection, administration |
 | Mobile | 4 passed | Sign-in, navigation, streaming chat, refused microphone, notification planning |
 | Windows app, on Linux and on GitHub's Windows machines | Passed | Local agent limits, voice handling, and the whole window against the real backend |

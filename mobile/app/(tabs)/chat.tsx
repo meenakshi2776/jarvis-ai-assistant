@@ -3,7 +3,7 @@ import { useLocalSearchParams } from "expo-router"
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from "react-native"
 import { SafeAreaProvider } from "react-native-safe-area-context"
-import { chatReducer, emptyChat } from "@shared/chat"
+import { chatReducer, emptyChat, progressText } from "@shared/chat"
 import { when } from "@shared/time"
 import type { Attachment, Conversation, ConversationDetail, Message, ToolExecution } from "@shared/types"
 import { MessageFiles, Tray, useAttachments } from "../../src/attach"
@@ -149,7 +149,7 @@ export default function Chat() {
     <View style={{ gap: 8 }}>
       {item.tools.map((t) => <ToolCard key={t.id} tool={t} onChange={(tool) => dispatch(draft ? { type: "chat.tool", tool } : { type: "tool", tool })} />)}
       {!!item.content && <Markdown text={item.content} />}
-      {item.id === "draft" && draft?.thinking && <View style={{ flexDirection: "row", gap: 8 }}><ActivityIndicator color={theme.soft} /><T tone="soft">Thinking</T></View>}
+      {item.id === "draft" && draft?.thinking && <View style={{ flexDirection: "row", gap: 8 }}><ActivityIndicator color={theme.soft} /><T tone="soft">{progressText(draft)}</T></View>}
       {item.status === "interrupted" && <T size={14} tone="soft">Stopped before the end.</T>}
       {!!item.content && item.id !== "draft" && (
         <View style={{ flexDirection: "row", marginLeft: -14, marginTop: -8 }}>

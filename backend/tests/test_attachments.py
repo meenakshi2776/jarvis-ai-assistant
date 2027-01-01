@@ -193,3 +193,50 @@ def test_photos_are_answered_with_less_randomness():
     asyncio.run(ask(build("groq", "k", "m")))
     asyncio.run(ask(build("openai", "k", "m"), images=["QUJD"]))
     assert [b.get("temperature") for b in bodies] == [0.2, None, None]
+
+
+def test_small_screenshots_are_enlarged(alice, db):
+    r = add(alice, "small.png", picture((700, 200)))
+    with Image.open(io.BytesIO(db.get(Document, r["id"]).data)) as image:
+        assert image.size == (1600, 457)
+
+
+@pytest.mark.parametrize(("wait", "answered"), [(3, True), (600, False), (0, False)])
+def test_short_provider_limits_are_waited_out(alice, model, monkeypatch, wait, answered):
+    from app.ai import engine
+
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(engine.asyncio, "sleep", sleep)
+    model.rounds = [[ProviderError("limit", 429, wait)], [TextDelta("Ten.")]]
+    r = alice.post("/api/chat", {"text": "How many?"})
+    assert (r.status_code == 200) is answered and slept == ([3.5] if answered else [])
+
+
+def test_waiting_time_is_read_from_the_provider():
+    import asyncio
+
+    import httpx
+
+    reply = httpx.Response(429, headers={"retry-after": "7"})
+    p = OpenAICompatible("https://x/v1", "k", "m", 5, httpx.MockTransport(lambda r: reply))
+
+    async def ask():
+        async for _ in p.stream("s", [{"role": "user", "content": "x"}], []):
+            pass
+
+    with pytest.raises(ProviderError) as error:
+        asyncio.run(ask())
+    assert (error.value.status, error.value.retry_after) == (429, 7)
+
+
+def test_photo_questions_carry_fewer_tools(alice, model):
+    photo = add(alice, "a.png", picture())["id"]
+    model.rounds = [[TextDelta("ok")], [TextDelta("ok")]]
+    c = alice.post("/api/chat", {"text": "x", "attachments": [photo]}).json()["conversation_id"]
+    alice.post("/api/chat", {"text": "now delete a task", "conversation_id": c})
+    assert set(model.seen[0]["tools"]) == {"create_reminder", "create_task", "remember"}
+    assert "delete_task" in model.seen[1]["tools"] and model.seen[1]["messages"][0]["images"]

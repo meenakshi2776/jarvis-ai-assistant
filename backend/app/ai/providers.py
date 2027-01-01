@@ -28,9 +28,10 @@ PROVIDERS = [*OPENAI_COMPATIBLE, "anthropic"]
 class ProviderError(RuntimeError):
     """The message is safe to show to the user."""
 
-    def __init__(self, message: str, status: int = 0):
+    def __init__(self, message: str, status: int = 0, retry_after: float = 0):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after  # seconds the provider asked us to wait, if it said
 
 
 class ThinkingFilter:
@@ -83,7 +84,14 @@ class Usage:
 Event = TextDelta | ToolCall | Usage
 
 
-def _raise_for(status: int) -> None:
+def _seconds(value: str | None) -> float:
+    try:
+        return max(0.0, float(value or 0))
+    except ValueError:
+        return 0.0
+
+
+def _raise_for(status: int, retry_after: float = 0) -> None:
     if status < 400:
         return
     if status in (401, 403):
@@ -91,7 +99,12 @@ def _raise_for(status: int) -> None:
     if status == 404:
         raise ProviderError("The AI provider does not know that model. Check the model name.")
     if status == 429:
-        raise ProviderError("The AI provider's usage limit was reached. Try again shortly.")
+        raise ProviderError(
+            "The AI provider's usage limit was reached. Try again in a few minutes. If it keeps "
+            "happening, the daily limit may be used up.",
+            status,
+            retry_after,
+        )
     if status >= 500:
         raise ProviderError("The AI provider is having problems. Try again shortly.")
     if status == 413:
@@ -106,7 +119,7 @@ def _raise_for(status: int) -> None:
 async def _sse(client: httpx.AsyncClient, url: str, **kwargs) -> AsyncIterator[dict]:
     try:
         async with client.stream("POST", url, **kwargs) as response:
-            _raise_for(response.status_code)
+            _raise_for(response.status_code, _seconds(response.headers.get("retry-after")))
             async for line in response.aiter_lines():
                 if line.startswith("data:"):
                     data = line[5:].strip()

@@ -60,6 +60,7 @@ export type LiveEvent =
   | { type: "chat.delta"; text: string }
   | { type: "chat.tool"; tool: ToolExecution }
   | { type: "chat.done"; conversation_id: string; message: Message }
+  | { type: "chat.waiting"; seconds: number }
   | { type: "chat.stopped" }
   | { type: "chat.error"; detail: string }
   | { type: "pong" };

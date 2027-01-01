@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Api, ApiError } from "@shared/api"
-import { chatReducer, emptyChat, speakable, type ChatAction } from "@shared/chat"
+import { chatReducer, emptyChat, progressText, speakable, type ChatAction } from "@shared/chat"
 import { dayFraction, greeting, toLocalInput, when } from "@shared/time"
 import type { Message, ToolExecution } from "@shared/types"
 
@@ -22,6 +22,11 @@ describe("chat", () => {
     const s = play({ type: "send", text: "q" }, { type: "chat.delta", text: "par" }, { type: "chat.error", detail: "Broken" })
     expect(s.error).toBe("Broken")
     expect(s.messages.at(-1)).toMatchObject({ content: "par", status: "interrupted" })
+  })
+  it("says when it is waiting for the provider", () => {
+    const s = play({ type: "send", text: "q" }, { type: "chat.waiting", seconds: 12 })
+    expect(progressText(s.draft!)).toContain("12 seconds")
+    expect(progressText(chatReducer(s, { type: "chat.delta", text: "a" }).draft!)).toBe("Thinking")
   })
   it("ignores answers to questions asked elsewhere", () => {
     expect(play({ type: "chat.delta", text: "x" })).toEqual(emptyChat)
