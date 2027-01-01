@@ -31,8 +31,9 @@ minute). To run your own, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 | | |
 |---|---|
-| ![Chat with an approval card](docs/screenshots/chat.png) | ![Tasks and reminders](docs/screenshots/tasks.png) |
-| ![Windows app](docs/screenshots/desktop-chat.png) | ![Light theme](docs/screenshots/home-light.png) |
+| ![Chat with an approval card](docs/screenshots/chat.png) | ![Chat with a photo and a file](docs/screenshots/attachments.png) |
+| ![Tasks and reminders](docs/screenshots/tasks.png) | ![Light theme](docs/screenshots/home-light.png) |
+| ![Windows app](docs/screenshots/desktop-chat.png) | ![Permissions in the Windows app](docs/screenshots/desktop-computer.png) |
 
 <p>
 <img src="docs/screenshots/mobile-home.png" width="230" alt="Mobile home screen">
@@ -55,6 +56,9 @@ preview of the mobile app, and the desktop one on Linux.
 
 The backend serves the web app too, so one service and one database run the whole product.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+About 200 automated tests run on every push, including browser tests against the real backend and attempts to reach
+another account's data. [docs/STATUS.md](docs/STATUS.md) lists what has and has not been tried with real services.
 
 ## Run it locally
 
