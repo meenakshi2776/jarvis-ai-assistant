@@ -16,6 +16,7 @@ minute). To run your own, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
   summaries that keep long conversations within the model's limits.
 - **Photos and files.** Attach up to 5 to a message: photos, PDF, Word, Excel, PowerPoint, text or CSV.
   Paste a screenshot, drop files in, or take a photo on a phone.
+- **Exact figures.** Totals, averages and rankings from CSV and Excel files are calculated, not guessed.
 - **Voice.** Tap or hold to talk, spoken replies, choice of voice, speed and language. The Windows app
   can also listen for "Hey Jarvis".
 - **Actions.** Reminders, tasks, daily briefing, weather, news, currency, Wikipedia, web search, reading
@@ -100,6 +101,7 @@ Anthropic, and any server with an OpenAI-compatible API.
 - Voice on phones and Windows needs a speech recognition key on the server. Chrome, Edge and Safari use
   their own recogniser.
 - Document search matches words, not meaning. Scanned PDFs are refused, but photos of pages work.
+- On a free AI plan, long documents are summarised from their opening and the parts that are looked up.
 - Photos need a model that accepts images. A photo is sent again only for the next few messages.
 - The server must run as a single process, because live connections and request limits are kept in memory.
 - Google has to verify the app before people outside a list of test users can connect Gmail.

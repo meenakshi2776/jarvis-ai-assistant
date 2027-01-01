@@ -12,7 +12,7 @@ from pydantic import EmailStr, Field
 from ..config import get_settings
 from ..db import utcnow
 from ..models import Document, DocumentChunk, Integration, Memory, Reminder, Task
-from ..services import documents, google
+from ..services import documents, google, tables
 from ..services.briefing import briefing_text
 from ..services.fetch import FetchError, readable
 from .registry import REGISTRY, Args, Context, NoArgs, Tool, ToolError, tool
@@ -518,14 +518,53 @@ class ReadDocument(Args):
 )
 def read_document(ctx: Context, a: ReadDocument):
     doc = _own(ctx, Document, a.document_id)
-    size = 12
+    size = 5
     chunks = ctx.db.query(DocumentChunk).filter_by(document_id=doc.id, user_id=ctx.user.id)
     parts = max(1, -(-chunks.count() // size))
     if a.part > parts:
         raise ToolError(f"This document has only {parts} parts.")
     rows = chunks.order_by(DocumentChunk.position).offset((a.part - 1) * size).limit(size)
+    if tables.is_table(doc.filename):
+        raise ToolError("Use analyse_table for this file. Its overview is in the conversation.")
     text = "\n".join(f"[page {c.page}] {c.content}" for c in rows)
     return {"file": doc.filename, "part": a.part, "parts": parts, "text": text}
+
+
+def _has_tables(ctx: Context) -> bool:
+    names = ctx.db.query(Document.filename).filter_by(user_id=ctx.user.id)
+    return any(tables.is_table(name) for (name,) in names)
+
+
+class AnalyseTable(Args):
+    document_id: str
+    operation: Literal["sum", "average", "min", "max", "count"]
+    column: str = Field(default="", description="Column to calculate with. Not needed for count")
+    group_by: str = Field(default="", description="Column to split the result by, or empty")
+    where_column: str = Field(default="", description="Only rows where this column...")
+    where_value: str = Field(default="", description="...equals this value")
+
+
+@tool(
+    "analyse_table",
+    "Calculate exact figures from all rows of an uploaded CSV or Excel file. Always use this "
+    "for totals, averages, rankings and counts. Never add up rows yourself.",
+    AnalyseTable,
+    lambda a: (
+        f"Calculate {a.operation}{' of ' + a.column if a.column else ''}"
+        + (f" by {a.group_by}" if a.group_by else "")
+    ),
+    available=_has_tables,
+)
+def analyse_table(ctx: Context, a: AnalyseTable):
+    doc = _own(ctx, Document, a.document_id)
+    if not tables.is_table(doc.filename):
+        raise ToolError("This works only with CSV and Excel files.")
+    try:
+        return tables.analyse(
+            doc.filename, doc.data, a.operation, a.column, a.group_by, a.where_column, a.where_value
+        )
+    except tables.TableError as exc:
+        raise ToolError(str(exc)) from None
 
 
 # --- Gmail and Calendar --------------------------------------------------------------------------

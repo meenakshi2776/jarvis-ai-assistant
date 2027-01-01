@@ -68,6 +68,9 @@ produces the Android APK and the Windows app. Push a tag such as `v1.0.0` to pub
 
 ## Costs and limits
 
+Requests are kept under `LLM_REQUEST_TOKENS` (6000), which suits free AI plans. Long documents are then shortened. On a
+paid plan, raise it, for example to 30000, so that more of a document is read at once.
+
 Free plans change, so check the current terms. A public service using your AI key can create costs.
 `DAILY_MESSAGE_LIMIT` limits each person (100 by default), and Admin, Service can change the limit or close
 registration. Set a spending limit at the AI provider as well.

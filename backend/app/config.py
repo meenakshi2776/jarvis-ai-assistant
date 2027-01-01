@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     llm_vision_model: str = ""
     llm_base_url: str = ""  # only read when LLM_PROVIDER=custom
     llm_timeout_seconds: float = 60
+    # The largest request to send, in estimated tokens. Free plans often accept only 8000 a minute,
+    # and the answer needs room too. Raise it on a paid plan for better work with long documents.
+    llm_request_tokens: int = 6000
 
     # Speech to text: an OpenAI-compatible transcription API, or a local faster-whisper model.
     stt_provider: str = ""  # openai | groq | local

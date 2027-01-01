@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
@@ -26,6 +27,7 @@ from ..models import (
 )
 from ..schemas import MessageOut, ToolExecutionOut
 from ..security import decrypt
+from ..services import tables
 from ..services.hub import Connection
 from ..tools import catalog  # noqa: F401  (fills the registry)
 from ..tools.registry import REGISTRY, Context, ToolError, parse, run
@@ -38,7 +40,9 @@ KEEP_RECENT = 12
 MAX_FILES = 5
 MAX_PHOTOS = 3  # the most that common vision models accept in one request
 PHOTO_MEMORY = 7  # messages, counting the current one, in which a photo is still sent
-FILE_CHARS = 8000
+FILE_CHARS = 6000
+OWN_KEY_TOKENS = 30000
+PHOTO_TOKENS = 2048
 
 Emit = Callable[[dict], Awaitable[None]]
 
@@ -95,12 +99,53 @@ MAX_WAIT = 45
 RETRIES = 2
 
 
-async def patient_stream(provider, system, messages, tools, send):
-    """Stream an answer. If the provider says to wait a short time first, wait and try again."""
+def estimate(text: str) -> int:
+    """Rough token count, on the high side. Digits, symbols and non-Latin text use more tokens."""
+    plain = len(re.findall(r"[A-Za-z ]", text))
+    return int(plain / 4 + (len(text) - plain) / 1.7) + 4
+
+
+def _size(message: dict) -> int:
+    calls = sum(estimate(c.name + c.arguments) for c in message.get("tool_calls") or [])
+    photos = PHOTO_TOKENS * len(message.get("images") or [])
+    return estimate(message["content"]) + calls + photos
+
+
+def fit(system: str, messages: list[dict], tools: list[dict], budget: int) -> list[dict]:
+    """Make a request small enough: first drop old messages, then shorten the longest texts."""
+    fixed = estimate(system) + estimate(json.dumps(tools)) if tools else estimate(system)
+    messages = [dict(m) for m in messages]
+    sizes = [_size(m) for m in messages]
+    turn = max((i for i, m in enumerate(messages) if m["role"] == "user"), default=0)
+    while turn and fixed + sum(sizes) > budget:
+        messages.pop(0)
+        sizes.pop(0)
+        turn -= 1
+        while turn and messages[0]["role"] != "user":
+            messages.pop(0)
+            sizes.pop(0)
+            turn -= 1
+    while fixed + sum(sizes) > budget:
+        at = max(range(len(messages)), key=lambda i: len(messages[i]["content"]))
+        text = messages[at]["content"]
+        if len(text) < 600:
+            break
+        messages[at]["content"] = text[: int(len(text) * 0.7)].removesuffix(CUT) + CUT
+        sizes[at] = _size(messages[at])
+    return messages
+
+
+CUT = "\n[Shortened to fit. Say so if something needed is missing.]"
+
+
+async def patient_stream(provider, system, messages, tools, send, budget=OWN_KEY_TOKENS):
+    """Stream an answer. Waits when the provider asks for a short pause, and sends less when it
+    says that a request is too large."""
     for attempt in range(RETRIES + 1):
         started = False
         try:
-            async for event in provider.stream(system, messages, tools):
+            request = fit(system, messages, tools, budget)
+            async for event in provider.stream(system, request, tools):
                 started = True
                 yield event
             return
@@ -108,6 +153,9 @@ async def patient_stream(provider, system, messages, tools, send):
             log.warning(
                 "AI provider error, status %s, retry after %ss", exc.status, exc.retry_after
             )
+            if exc.status == 413 and not started and attempt < RETRIES:
+                budget = int(budget * 0.6)
+                continue
             wait = exc.retry_after
             if exc.status != 429 or started or not 0 < wait <= MAX_WAIT or attempt == RETRIES:
                 raise
@@ -202,6 +250,14 @@ def _opening_text(db: Session, user_id: str, attachments: list[dict]) -> str:
     out = []
     for a in files:
         budget = FILE_CHARS // len(files)
+        if tables.is_table(a["filename"]):
+            row = db.query(Document).filter_by(id=a["id"], user_id=user_id).one()
+            try:
+                about = tables.overview(row.filename, row.data)[:budget]
+                out.append(f"Overview of the table {a['filename']}:\n{about}")
+                continue
+            except tables.TableError:
+                pass  # shown as plain text instead
         chunks = (
             db.query(DocumentChunk.content)
             .filter_by(document_id=a["id"], user_id=user_id)
@@ -393,6 +449,8 @@ async def chat(
     if any(map(is_photo, files)):  # later messages may be about anything, so they get every tool
         tools = [t for t in tools if t["name"] in PHOTO_TOOLS]
         offered = {t["name"] for t in tools}
+    own = await in_db(has_own_key, user_id)
+    budget = OWN_KEY_TOKENS if own else get_settings().llm_request_tokens
     answer, total, tool_ids = "", Usage(0, 0), []
     status = "interrupted"
     saved = None
@@ -401,7 +459,7 @@ async def chat(
             piece, calls = "", []
             # The last round has no tools, so the model has to answer with what it found.
             available = tools if round_number < MAX_ROUNDS else []
-            async for event in patient_stream(provider, system, messages, available, send):
+            async for event in patient_stream(provider, system, messages, available, send, budget):
                 if isinstance(event, TextDelta):
                     if answer and not piece:
                         event.text = "\n\n" + event.text.lstrip()
