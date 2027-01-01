@@ -78,6 +78,14 @@ def provider_for(db: Session, user_id: str, photos: bool = False):
     return build(s.llm_provider, s.llm_api_key, model, s.llm_base_url, s.llm_timeout_seconds)
 
 
+PHOTO_RULES = (
+    "The user attached a photo. Look at it closely before answering. State only what is visible in "
+    "it, and copy names, numbers and text exactly as shown. Do not guess the app, device, place, "
+    "project or anything else that the photo does not show. Count items one by one. If something "
+    "is unclear or cut off, say so."
+)
+
+
 def system_prompt(db: Session, user: User, summary: str) -> str:
     a, tz = user.assistant, user.profile.timezone
     local = utcnow().astimezone(Context(db, user).tz)
@@ -351,6 +359,8 @@ async def chat(
     photos = any(m.get("images") for m in messages)
     if photos and not any(map(is_photo, files)):
         provider = await in_db(provider_for, user_id, True)  # a follow-up about an earlier photo
+    if photos:
+        system += "\n\n" + PHOTO_RULES
     answer, total, tool_ids = "", Usage(0, 0), []
     status = "interrupted"
     saved = None

@@ -6,7 +6,7 @@ Last updated 29 December 2026. Update this file when something on the untested l
 
 | Suite | Result | Covers |
 |---|---|---|
-| Backend, on SQLite and on PostgreSQL 16 | 122 passed on each | Accounts, sessions, isolation, chat, tools, approvals, limits, documents, scheduling, administration |
+| Backend, on SQLite and on PostgreSQL 16 | 123 passed on SQLite; 122 on PostgreSQL before the last change | Accounts, sessions, isolation, chat, tools, approvals, limits, documents, scheduling, administration |
 | Web units | 14 passed | API client, chat state, approval cards, safe rendering |
 | Web in Chromium, against the real backend | 16 passed | Registration to finished task on desktop and phone sizes, sync between two devices, files, photos, voice, lost connection, administration |
 | Mobile | 4 passed | Sign-in, navigation, streaming chat, refused microphone, notification planning |
@@ -28,7 +28,7 @@ project has 7 reports in packages used by Expo and react-native-svg, waiting for
 
 | What | How to test it |
 |---|---|
-| Photos with a real model | Attach a photo in chat and ask about it |
+| Accuracy of photo answers | One real screenshot was answered with some invented details. Repeat after the change of 1 January 2027 |
 | Real speech recognition | Set the `STT_` values and use the talk button on a phone |
 | Live weather, news, currency, Wikipedia and web search | Ask for each one on the deployed site |
 | Gmail and Google Calendar | Follow the Google steps in DEPLOYMENT.md with a test account |

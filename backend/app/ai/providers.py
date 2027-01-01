@@ -121,7 +121,8 @@ async def _sse(client: httpx.AsyncClient, url: str, **kwargs) -> AsyncIterator[d
 
 
 class OpenAICompatible:
-    def __init__(self, base_url, api_key, model, timeout, transport=None):
+    def __init__(self, base_url, api_key, model, timeout, transport=None, photo_temperature=None):
+        self.photo_temperature = photo_temperature
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.api_key, self.model = api_key, model
         self.timeout, self.transport = timeout, transport
@@ -162,6 +163,8 @@ class OpenAICompatible:
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        if self.photo_temperature is not None and any(m.get("images") for m in messages):
+            body["temperature"] = self.photo_temperature
         if tools:
             body["tools"] = [
                 {
@@ -287,7 +290,12 @@ def build(provider, api_key, model, base_url="", timeout: float = 60):
     if provider == "anthropic":
         return Anthropic(api_key, model, timeout)
     if provider in OPENAI_COMPATIBLE:
-        return OpenAICompatible(OPENAI_COMPATIBLE[provider], api_key, model, timeout)
+        # Less random wording means fewer invented details. Only for providers known to accept it,
+        # because some models refuse any value but their default.
+        calm = 0.2 if provider in ("groq", "gemini") else None
+        return OpenAICompatible(
+            OPENAI_COMPATIBLE[provider], api_key, model, timeout, photo_temperature=calm
+        )
     if provider == "custom" and base_url:
         return OpenAICompatible(base_url, api_key, model, timeout)
     raise ProviderError("No AI provider is configured.")

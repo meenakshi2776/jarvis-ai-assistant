@@ -88,13 +88,14 @@ def test_photo_reaches_the_model_and_follow_ups(alice, model):
     first = alice.post("/api/chat", {"text": "What is this?", "attachments": [photo["id"]]}).json()
     sent = model.seen[0]["messages"][-1]
     assert base64.b64decode(sent["images"][0])[:3] == b"\xff\xd8\xff"
-    assert "cat.jpg" in sent["content"]
+    assert "cat.jpg" in sent["content"] and "Do not guess" in model.seen[0]["system"]
     c = first["conversation_id"]
     alice.post("/api/chat", {"text": "What colour?", "conversation_id": c})
     assert model.seen[1]["messages"][0]["images"] and "images" not in model.seen[1]["messages"][-1]
     for _ in range(3):
         alice.post("/api/chat", {"text": "And something else", "conversation_id": c})
-    assert not any(m.get("images") for m in model.seen[-1]["messages"])  # no longer the subject
+    assert not any(m.get("images") for m in model.seen[-1]["messages"])
+    assert "Do not guess" not in model.seen[-1]["system"]  # no longer the subject
     shown = alice.get(f"/api/conversations/{c}").json()["messages"][0]["attachments"]
     assert shown == [{"id": photo["id"], "filename": "cat.jpg", "content_type": "image/jpeg"}]
     alice.delete(f"/api/documents/{photo['id']}")
@@ -167,3 +168,28 @@ def test_provider_formats():
 def test_thinking_is_hidden(parts, shown):
     f = ThinkingFilter()
     assert "".join(f.feed(p) for p in parts) + f.rest() == shown
+
+
+def test_photos_are_answered_with_less_randomness():
+    import asyncio
+    import json
+
+    import httpx
+
+    from app.ai.providers import build
+
+    bodies = []
+
+    def answer(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, text="data: [DONE]\n\n")
+
+    async def ask(provider, **extra):
+        provider.transport = httpx.MockTransport(answer)
+        async for _ in provider.stream("s", [{"role": "user", "content": "x", **extra}], []):
+            pass
+
+    asyncio.run(ask(build("groq", "k", "m"), images=["QUJD"]))
+    asyncio.run(ask(build("groq", "k", "m")))
+    asyncio.run(ask(build("openai", "k", "m"), images=["QUJD"]))
+    assert [b.get("temperature") for b in bodies] == [0.2, None, None]

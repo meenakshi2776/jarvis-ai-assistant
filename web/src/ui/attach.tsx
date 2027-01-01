@@ -18,6 +18,10 @@ export async function shrink(file: File): Promise<File> {
   let bitmap: ImageBitmap
   try { bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }) }
   catch { throw new Error(`This browser can't open ${file.name}. Save it as a JPG and try again.`) }
+  if (Math.max(bitmap.width, bitmap.height) <= MAX_SIDE && file.size < 2_000_000 && /\/(jpeg|png|webp)$/.test(file.type)) {
+    bitmap.close()
+    return file  // small enough already, and saving it again would only blur text
+  }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement("canvas")
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
@@ -27,7 +31,7 @@ export async function shrink(file: File): Promise<File> {
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88))
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92))
   if (!blob) throw new Error("That photo could not be prepared. Try another one.")
   return new File([blob], file.name.replace(/\.[^.]*$/, "") + ".jpg", { type: "image/jpeg" })
 }

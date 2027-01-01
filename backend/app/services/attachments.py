@@ -34,7 +34,8 @@ def photo(data: bytes) -> bytes:
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise UnreadableDocument("This photo is damaged and could not be read.") from None
     out = io.BytesIO()
-    flat.save(out, "JPEG", quality=85)
+    # Full colour detail keeps small coloured text, as in screenshots, readable.
+    flat.save(out, "JPEG", quality=92, subsampling=0)
     return out.getvalue()
 
 
