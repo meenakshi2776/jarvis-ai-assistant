@@ -194,6 +194,24 @@ def test_socket_streams_and_syncs(http, alice, model):
             pass
 
 
+def test_next_message_is_accepted_while_the_server_tidies_up(http, alice, model, monkeypatch):
+    async def slow(*_):
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(engine, "summarise_if_long", slow)
+    model.rounds = [[TextDelta("One")], [TextDelta("Two")]]
+    with http.websocket_connect("/api/ws") as ws:
+        ws.send_json({"type": "auth", "token": alice.token})
+        ws.receive_json()
+        for answer in ("One", "Two"):
+            ws.send_json({"type": "chat", "text": "go"})
+            event = ws.receive_json()
+            while event["type"] not in ("chat.done", "chat.error"):
+                event = ws.receive_json()
+            assert event["type"] == "chat.done", event
+            assert event["message"]["content"] == answer
+
+
 def test_socket_only_syncs_own_changes(http, alice, bob):
     with http.websocket_connect("/api/ws") as ws:
         ws.send_json({"type": "auth", "token": bob.token})

@@ -183,19 +183,29 @@ async def live(socket: WebSocket):
     hub.add(conn)
     await conn.send({"type": "ready"})
     turn: asyncio.Task | None = None
+    tidying: set[asyncio.Task] = set()
+    answering = False
 
     async def answer(text: str, conversation_id: str | None, files: list[str]):
+        nonlocal answering
         try:
             await engine.in_db(admit, user.id)
             result = await engine.chat(user.id, text, conversation_id, conn.send, conn, files)
+            # Free before the client hears about it, so that an immediate next message is accepted.
+            answering = False
             await conn.send({"type": "chat.done", **result})
-            await engine.summarise_if_long(user.id, result["conversation_id"])
+            job = asyncio.create_task(engine.summarise_if_long(user.id, result["conversation_id"]))
+            tidying.add(job)
+            job.add_done_callback(tidying.discard)
         except asyncio.CancelledError:
+            answering = False
             await conn.send({"type": "chat.stopped"})
         except (ProviderError, HTTPException) as exc:
+            answering = False
             detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
             await conn.send({"type": "chat.error", "detail": detail})
         except Exception:
+            answering = False
             log.exception("Chat turn failed")
             await conn.send(
                 {"type": "chat.error", "detail": "Something went wrong. Your message was saved."}
@@ -212,16 +222,17 @@ async def live(socket: WebSocket):
                     await conn.send(
                         {"type": "chat.error", "detail": "Messages can have 1 to 8000 characters."}
                     )
-                elif turn and not turn.done():
+                elif answering:
                     await conn.send(
                         {"type": "chat.error", "detail": "An answer is already being written."}
                     )
                 else:
+                    answering = True
                     turn = asyncio.create_task(
                         answer(text, data.get("conversation_id") or None, files)
                     )
             elif kind == "chat.cancel":
-                if turn and not turn.done():
+                if answering and turn:
                     turn.cancel()
             elif kind == "desktop.result":
                 future = conn.pending.get(data.get("id"))
