@@ -44,6 +44,11 @@ minute). To run your own, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 The screenshots use sample data and a scripted test model. The mobile ones were taken in a browser
 preview of the mobile app, and the desktop one on Linux.
 
+## Get the apps
+
+- **Windows and Android:** [download the latest release](https://github.com/meenakshi2776/jarvis-ai-assistant/releases/latest)
+- **iPhone:** open the site in Safari, then Share, Add to Home Screen
+
 ## How it is built
 
 | Part | Technology |

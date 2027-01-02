@@ -1,6 +1,6 @@
 # What has been verified
 
-Last updated 1 January 2027. Update this file when something on the untested list is tried.
+Last updated 2 January 2027. Update this file when something on the untested list is tried.
 
 ## Automated tests
 
@@ -20,6 +20,7 @@ On 29 December 2026 all suites also passed on GitHub, where the container image 
 The public deployment on Render was used on 29 December 2026: signing in, asking a real language model (Groq) for a
 reminder, and receiving that reminder all worked. On 1 January 2027, photos, CSV summaries and voice on an iPhone
 (from the Home Screen icon) were also used successfully. Photo answers can still contain mistakes.
+On 2 January 2027 the packaged Windows app was installed and used on a Windows 11 PC.
 
 Also checked: a production start on PostgreSQL from a clean install, Android and iOS JavaScript bundles, Android
 project generation, and known vulnerabilities. None were found in the backend, web or Windows dependencies. The mobile
@@ -36,6 +37,6 @@ project has 7 reports in packages used by Expo and react-native-svg, waiting for
 | Push notifications to browsers and phones | Set the VAPID keys, allow notifications and set a reminder |
 | The Android app on a device | Run the `Build apps` workflow and install the APK |
 | The iOS app | Needs an Apple Developer account and an EAS build |
-| The packaged Windows app, and its microphone, voices and wake phrase | Run the `Build apps` workflow and start the result |
+| The wake phrase in the Windows app | Turn on “Hey Jarvis” in the app's Settings and say it |
 | The `Deliver reminders` workflow | Set its variable and secret, then run it |
 | Firefox, and Safari on a Mac | Open the site and repeat the main steps |

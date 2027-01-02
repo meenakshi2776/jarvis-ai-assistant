@@ -2,8 +2,18 @@
 
 ## Install
 
-Download `JARVIS-AI-windows.zip` from a release, extract it and start `JARVIS AI.exe`. The file is not signed
-with a paid certificate, so Windows SmartScreen may show a warning.
+1. Download `JARVIS-AI-windows.zip` from the [releases page](https://github.com/meenakshi2776/jarvis-ai-assistant/releases).
+2. Right-click the zip, choose Properties, tick Unblock and click OK. Do this only for files you trust.
+3. Extract it to a normal folder such as `C:\JARVIS AI`, not to OneDrive.
+4. Start `JARVIS AI.exe`, and keep the `_internal` folder next to it.
+
+The program is not signed with a paid certificate, so Windows can react in two ways:
+
+- **"Windows protected your PC"**: choose More info, then Run anyway.
+- **"An Application Control policy has blocked this file"**: this is Smart App Control in Windows 11. It appears most
+  often when the program is started from a shortcut. Remove the shortcut, open the properties of `JARVIS AI.exe`, tick
+  Unblock, and make the shortcut again. If the program itself is still blocked, install the website as an app instead.
+  Turning Smart App Control off is not recommended, because it protects the whole computer.
 
 ## Run or build from source
 
